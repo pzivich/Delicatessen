@@ -889,9 +889,9 @@ class GMMEstimator(_GeneralEstimator):
 
     Note
     ----
-    For over-identified settings, ``GMMEstimator`` uses an two-step iterative procedure, where :math:`\theta` is
-    estimated, then the meat matrix is computed. The meat matrix replaces the identity matrix as :math:`\text{Q}`. Then
-    the optimization process is repeated.
+    For over-identified settings, ``GMMEstimator`` uses a two-step iterative procedure, where :math:`\theta` is
+    estimated, then the meat matrix is computed. The inverse of the meat matrix replaces the identity matrix as
+    :math:`\text{Q}`. Then the optimization process is repeated.
 
 
     For variance estimation, sandwich variance estimator is used. The asymptotic sandwich variance estimator consists of
@@ -967,7 +967,7 @@ class GMMEstimator(_GeneralEstimator):
         Meat matrix for the parameter vector
     weight_matrix : ndarray
         Weight matrix, :math:`\text{Q}` used. For just-identified problems, the weight matrix is simply the identity
-        matrix, otherwise the weight matrix is updated to the meat matrix from the prior iteration.
+        matrix, otherwise the weight matrix is updated to the inverse of the meat matrix from the prior iteration.
 
     Examples
     --------
