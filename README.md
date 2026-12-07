@@ -43,7 +43,8 @@ You can install via `python -m pip install delicatessen`
 
 The dependencies are: `numpy`, `scipy`
 
-To replicate the tests located in `tests/`, you will additionally need to install: `panda`, `statsmodels`, and `pytest`
+To replicate the tests located in `tests/`, you will additionally need to install: `pandas`, `statsmodels`, 
+`scikit-learn`, `lifelines`, and `pytest`
 
 While versions of `delicatessen` prior to v1.0 were compatible with older versions of Python 3 and NumPy and SciPy, the
 v1.0+ releases are only available for Python 3.8+ with NumPy v1.18.5+ and SciPy v1.9.0. This change was made to use
