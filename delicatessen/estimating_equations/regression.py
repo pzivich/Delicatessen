@@ -339,7 +339,7 @@ def ee_glm(theta, X, y, distribution, link, hyperparameter=None, weights=None, o
         p2 = alpha ** -2 * polygamma(0, 1 / alpha)                                       # ... simpler pieces
         p3 = y / (alpha ** 2 * pred_y + alpha)
         p4 = - (alpha*pred_y / (alpha*pred_y + 1) + np.log(1 / (alpha*pred_y + 1))) / alpha**2
-        ee_alpha = (p1 + p2 + p3 + p4).T
+        ee_alpha = w*(p1 + p2 + p3 + p4).T
         return np.vstack([ee_beta, ee_alpha])                                            # ... return stacked EE
     else:                                                                                # All other models
         return ee_beta                                                                   # ... only beta EE

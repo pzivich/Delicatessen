@@ -1737,6 +1737,7 @@ class TestEstimatingEquationsGLM:
         d['X'] = [1, -1, 0, 1, 2, 1, -2, -1, 0, 3, -3, 1, 1, -1, -1, -2, 2, 0, -1, 0]
         d['Z'] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         d['Y'] = [0, 0, 0, 0, 0, 15, 15, 25, 25, 45, 0, 0, 0, 0, 15, 15, 15, 25, 25, 35]
+        d['w'] = [1, 1, 1, 1, 2, 1, 1, 1, 3, 2, 1, 1, 1, 1, 1, 1, 2, 3, 1, 1]
         d['I'] = 1
         return d
 
@@ -2480,6 +2481,31 @@ class TestEstimatingEquationsGLM:
         # Checking mean estimate
         npt.assert_allclose(mestr.theta[:3],
                             np.asarray(glm.params),
+                            atol=1e-5)
+
+        # Checking variance estimates
+        # Can't check variances since statsmodels NB ignores the uncertainty in alpha
+
+    def test_glm_nb_weighted(self, data_cpp):
+        d = data_cpp
+
+        # M-estimation negative binomial
+        def psi(theta):
+            return ee_glm(theta, X=d[['I', 'X', 'Z']], y=d['Y'],
+                          distribution='nb', link='log', weights=d['w'])
+
+        estr = MEstimator(psi, init=[0., 0., -2., 1.])
+        estr.estimate(solver='lm', maxiter=5000)
+
+        glm = sm.NegativeBinomial(np.repeat(d['Y'], d['w']), np.repeat(d[['I', 'X', 'Z']], d['w'], axis=0),
+                                  loglike_method='nb2').fit(disp=0, method='newton', tolerance=1e-11)
+
+        # Checking mean estimate
+        npt.assert_allclose(estr.theta[:3],
+                            np.asarray(glm.params)[:3],
+                            atol=1e-5)
+        npt.assert_allclose(np.exp(estr.theta[-1]),
+                            np.asarray(glm.params)[-1],
                             atol=1e-5)
 
         # Checking variance estimates
