@@ -13,7 +13,7 @@ from scipy.optimize import minimize
 
 from delicatessen import GMMEstimator
 from delicatessen.utilities import inverse_logit
-from delicatessen.estimating_equations import ee_regression, ee_2sls
+from delicatessen.estimating_equations import ee_regression, ee_mean_variance
 
 np.random.seed(236461)
 
@@ -582,6 +582,18 @@ class TestGMMEstimation:
         npt.assert_allclose(ns.bread, ys.bread, atol=1e-9)
         npt.assert_allclose(ns.meat, ys.meat, atol=1e-9)
         npt.assert_allclose(ns.variance, ys.variance, atol=1e-9)
+
+    def test_subset_doesnt_overwrite(self):
+        def psi(theta):
+            return ee_mean_variance(theta, y=y)
+
+        y = [1, 2, 3, 4]
+
+        # Integer starting set
+        estr = GMMEstimator(psi, init=[0, 1], subset=[0])
+        estr.estimate()
+        npt.assert_allclose(estr.theta[0], 2.5)
+
 
 
 # TODO need to do over-identification

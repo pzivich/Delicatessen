@@ -48,7 +48,7 @@ class _GeneralEstimator:
         self._dx_ = ''            # Derivative approximation error
         self._pinv_ = ''          # Pseudo-inverse
         self._over_identified_ = None
-        self._theta_buffer_ = np.asarray(self.init, dtype=float)
+        self._theta_buffer_ = np.array(self.init, dtype=float)
 
     def confidence_intervals(self, alpha=0.05):
         r"""Calculate two-sided Wald-type :math:`(1 - \alpha) \times` 100% confidence intervals using the point
@@ -728,12 +728,12 @@ class MEstimator(_GeneralEstimator):
                                               )
 
         # Processing parameters after the root-finding procedure
-        if self._subset_ is None:                        # If NOT subset,
-            self.theta = slv_theta                       # ... then use the full output/solved theta
-        else:                                            # If subset,
-            self.theta = np.asarray(self.init)           # ... copy the initial values
-            for s, n in zip(self._subset_, slv_theta):   # ... then look over the subset and input theta
-                self.theta[s] = n                        # ... and update the subset to the output/solved theta
+        if self._subset_ is None:                          # If NOT subset,
+            self.theta = slv_theta                         # ... then use the full output/solved theta
+        else:                                              # If subset,
+            self.theta = np.array(self.init, dtype=float)  # ... copy the initial values
+            for s, n in zip(self._subset_, slv_theta):     # ... then look over the subset and input theta
+                self.theta[s] = n                          # ... and update the subset to the output/solved theta
 
         # STEP 2: calculating the sandwich variance
         # After solving for the parameters, we now can compute the empirical sandwich variance estimator. This is
@@ -1131,7 +1131,7 @@ class GMMEstimator(_GeneralEstimator):
         self.weight_matrix = np.identity(n=n_params)
 
         # Updating theta to init values for minimization call (since needed in _gmmestimation_answer_)
-        self.theta = self.init
+        self.theta = np.array(self.init, dtype=float)
 
         # STEP 1: solving the GMM-estimator stacked equations
         # To allow for optimization of only a subset of parameters in the estimating equation (in theory meant to
@@ -1269,12 +1269,12 @@ class GMMEstimator(_GeneralEstimator):
                                               tolerance=tolerance)
 
         # Processing parameters after the minimization procedure
-        if self._subset_ is None:                        # If NOT subset,
-            self.theta = slv_theta                       # ... then use the full output/solved theta
-        else:                                            # If subset,
-            self.theta = np.asarray(self.theta)          # ... copy the initial values
-            for s, n in zip(self._subset_, slv_theta):   # ... then look over the subset and input theta
-                self.theta[s] = n                        # ... and update the subset to the output/solved theta
+        if self._subset_ is None:                           # If NOT subset,
+            self.theta = slv_theta                          # ... then use the full output/solved theta
+        else:                                               # If subset,
+            self.theta = np.array(self.theta, dtype=float)  # ... copy the initial values
+            for s, n in zip(self._subset_, slv_theta):      # ... then look over the subset and input theta
+                self.theta[s] = n                           # ... and update the subset to the output/solved theta
 
     def _get_q_matrix_(self, allow_pinv):
         """Internal function to compute the weight matrix Q for over-identified problems
