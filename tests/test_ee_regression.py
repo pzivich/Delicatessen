@@ -1760,7 +1760,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[0., 0., 0.])
         mestr.estimate(solver='lm')
 
-        fam = sm.families.Gaussian(sm.families.links.identity())
+        fam = sm.families.Gaussian(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -1806,7 +1806,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[1., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Poisson(sm.families.links.identity())
+        fam = sm.families.Poisson(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -1921,7 +1921,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[.2, 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Binomial(sm.families.links.identity())
+        fam = sm.families.Binomial(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -1990,7 +1990,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[0., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Binomial(sm.families.links.cloglog())
+        fam = sm.families.Binomial(sm.families.links.CLogLog())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2101,7 +2101,7 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Log-Gamma with statsmodels (only includes scale parameters)
-        fam = sm.families.Gamma(sm.families.links.identity())
+        fam = sm.families.Gamma(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2141,7 +2141,7 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Log-Gamma with statsmodels (only includes scale parameters)
-        fam = sm.families.Gamma(sm.families.links.inverse_power())
+        fam = sm.families.Gamma(sm.families.links.InversePower())
         glm = sm.GLM(d['Y'], d[['I', 'X']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2210,7 +2210,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[2., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.InverseGaussian(sm.families.links.identity())
+        fam = sm.families.InverseGaussian(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -2474,7 +2474,7 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Negative Binomial using statsmodels
-        fam = sm.families.NegativeBinomial(sm.families.links.identity(), alpha=np.exp(mestr.theta[-1]))
+        fam = sm.families.NegativeBinomial(sm.families.links.Identity(), alpha=np.exp(mestr.theta[-1]))
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
