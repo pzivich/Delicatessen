@@ -10,7 +10,7 @@ from scipy.stats import t as tdist
 from scipy.optimize import OptimizeWarning
 
 from delicatessen.errors import check_alpha_level, check_variance_is_not_none
-from delicatessen.sandwich import (compute_bread, compute_meat, build_sandwich,
+from delicatessen.sandwich import (compute_bread, compute_meat, _invert_bread_, build_sandwich,
                                    finite_sample_correction,
                                    compute_confidence_bands)
 
@@ -228,10 +228,7 @@ class _GeneralEstimator:
             efunc_i = np.asarray([efunc_i, ])                # ... so can make 2D for dot product
 
         # Calculating inverse of bread matrix
-        if allow_pinv:                                       # Allowing the pseudo-inverse
-            bread_invert = np.linalg.pinv(self.bread)        # ... then call pinv
-        else:                                                # Only allowing the actual inverse
-            bread_invert = np.linalg.inv(self.bread)         # ... then call inv
+        bread_invert = _invert_bread_(bread=self.bread, allow_pinv=allow_pinv, weight_matrix=self.weight_matrix)
 
         # Calculating influence function
         ifunc_i = np.dot(bread_invert, efunc_i)
@@ -1198,7 +1195,8 @@ class GMMEstimator(_GeneralEstimator):
         # STEP 2.3: assembling the sandwich (variance)
         self.asymptotic_variance = build_sandwich(bread=self.bread,
                                                   meat=self.meat,
-                                                  allow_pinv=allow_pinv)
+                                                  allow_pinv=allow_pinv,
+                                                  weight_matrix=self.weight_matrix)
         if self.asymptotic_variance is None:
             self.variance = self.asymptotic_variance
         else:

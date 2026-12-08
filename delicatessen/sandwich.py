@@ -15,7 +15,8 @@ from delicatessen.errors import check_alpha_level
 from delicatessen.derivative import auto_differentiation, approx_differentiation
 
 
-def compute_sandwich(stacked_equations, theta, deriv_method='approx', dx=1e-9, allow_pinv=True, finite_correction=None):
+def compute_sandwich(stacked_equations, theta, deriv_method='approx', dx=1e-9, allow_pinv=True, finite_correction=None,
+                     weight_matrix=None):
     r"""Compute the empirical sandwich variance estimator for a given set of estimating equations and parameter
     estimates. Note that this functionality does not solve for the parameter estimates (unlike ``MEstimator``).
     Instead, it only computes the sandwich for the provided values of :math:`\theta`.
@@ -50,6 +51,9 @@ def compute_sandwich(stacked_equations, theta, deriv_method='approx', dx=1e-9, a
         Whether to apply a finite-sample correction when computing the empirical sandwich variance estimator. Default is
         ``None``, which applies no correction. Corrections options include: HC1. The HC1 correction replaces the
         scaling by :math:`n` with :math:`n-p` where :math:`p` is the number of parameters.
+    weight_matrix : ndarray
+        The weight matrix used by the GMM-estimator in over-identified settings. The expected input is
+        ``GMMEstimator.weight_matrix``.
 
     Returns
     -------
@@ -130,7 +134,8 @@ def compute_sandwich(stacked_equations, theta, deriv_method='approx', dx=1e-9, a
     # Step 3: Construct sandwich from the bread and meat matrices
     sandwich = build_sandwich(bread=bread,                          # Call the sandwich constructor
                               meat=meat,                            # ... with bread and meat matrices above
-                              allow_pinv=allow_pinv)                # ... and whether to allow pinv
+                              allow_pinv=allow_pinv,                # ... whether to allow pinv
+                              weight_matrix=weight_matrix)          # ... and weight_matrix for over-ID GMM
 
     # Return the constructed empirical sandwich variance estimator
     return sandwich
@@ -222,6 +227,55 @@ def compute_bread(stacked_equations, theta, deriv_method, dx=1e-9):
     return -1 * bread_matrix
 
 
+def _invert_bread_(bread, allow_pinv=True, weight_matrix=None):
+    r"""Generalized inverse of the bread matrix for GMM-estimators. The inverse operation for M-estimators and
+    just-identified GMM-estimators is simply
+
+    .. math::
+
+        B_n(O_i; \theta)^{-1}
+
+    In the case of over-identified parameters (the dimension of the estimating functions is greater than the dimension
+    of :math:`\theta`), the inverse of the bread matrix can instead be defined as
+
+    .. math::
+
+        \left( B_n(O_i; \theta)^T Q B_n(O_i; \theta) \right)^{-1} B_n(O_i; \theta)^T Q
+
+    When :math:`Q = M^{-1}` (as is in the case for the efficient GMM), the corresponding sandwich matrix reduces to the
+    usual sandwich variance.
+
+    Parameters
+    ----------
+    bread : ndarray
+        The bread matrix. The expected input is the output from the ``compute_bread`` function
+    allow_pinv : bool, optional
+        Whether to allow for the pseudo-inverse (via ``numpy.linalg.pinv``) if the bread matrix is determined to be
+        non-invertible. If you want to disallow the pseudo-inverse (i.e., use ``numpy.linalg.inv``), set this
+        argument to ``False``. Default is ``True``, which  is more robust to the possible bread matrices.
+    weight_matrix : ndarray
+        The weight matrix used by the GMM-estimator in over-identified settings. The expected input is
+        ``GMMEstimator.weight_matrix``.
+
+    References
+    ----------
+    Hansen LP. (1982). Large sample properties of generalized method of moments estimators. *Econometrica*,
+    50(4), 1029–1054.
+
+    Newey WK, & McFadden D. (1994). Large sample estimation and hypothesis testing. *Handbook of Econometrics*
+    4(36), 3.
+    """
+    bread = np.asarray(bread)                                  # Verify bread is an array
+    invert = np.linalg.pinv if allow_pinv else np.linalg.inv   # Logic for inverse allowable operation
+
+    # Square bread matrix (or weight matrix is None)
+    if bread.shape[0] == bread.shape[1] or weight_matrix is None:
+        return invert(bread)
+
+    bread_weight = np.dot(bread.T, weight_matrix)                        # Composing bread and weight matrices
+    return np.dot(invert(np.dot(bread_weight, bread)), bread_weight)     # Matrix formula given in the documentation
+
+
 def compute_meat(stacked_equations, theta):
     r"""Function to compute the meat matrix. The meat matrix is defined as
 
@@ -251,7 +305,7 @@ def compute_meat(stacked_equations, theta):
     return np.dot(evald_theta, evald_theta.T)                 # Return the fast dot product calculation
 
 
-def build_sandwich(bread, meat, allow_pinv=True):
+def build_sandwich(bread, meat, allow_pinv=True, weight_matrix=None):
     r"""Function to combine the sandwich elements together. This function takes the bread and meat matrices, does the
     inversions, and then combines them together. This function is separate from ``compute_sandwich`` as it is called
     by both ``compute_sandwich`` and ``MEstimator``.
@@ -266,6 +320,9 @@ def build_sandwich(bread, meat, allow_pinv=True):
         Whether to allow for the pseudo-inverse (via ``numpy.linalg.pinv``) if the bread matrix is determined to be
         non-invertible. If you want to disallow the pseudo-inverse (i.e., use ``numpy.linalg.inv``), set this
         argument to ``False``. Default is ``True``, which  is more robust to the possible bread matrices.
+    weight_matrix : ndarray
+        The weight matrix used by the GMM-estimator in over-identified settings. The expected input is
+        ``GMMEstimator.weight_matrix``.
 
     Returns
     -------
@@ -277,10 +334,7 @@ def build_sandwich(bread, meat, allow_pinv=True):
         return None                                               # ... so give back a NaN
 
     # Compute the bread inversion
-    if allow_pinv:                                                 # Allowing the pseudo-inverse
-        bread_invert = np.linalg.pinv(bread)                       # ... then call pinv
-    else:                                                          # Only allowing the actual inverse
-        bread_invert = np.linalg.inv(bread)                        # ... then call inv
+    bread_invert = _invert_bread_(bread=bread, weight_matrix=weight_matrix, allow_pinv=allow_pinv)
 
     # Compute the sandwich variance
     sandwich = np.dot(np.dot(bread_invert, meat), bread_invert.T)
