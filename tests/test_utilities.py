@@ -589,6 +589,35 @@ class TestPredictions:
         npt.assert_allclose(returned[:, 2], np.log(expected[:, 2]), atol=1e-6)
         npt.assert_allclose(returned[:, 3], np.log(expected[:, 3]), atol=1e-6)
 
+    def test_regression_predictions_offset(self):
+        n = 500
+        data = pd.DataFrame()
+        data['X'] = np.random.normal(size=n)
+        data['F'] = np.random.normal(size=n)
+        data['Y'] = 0.5 + 2*data['X'] + data['F'] + np.random.normal(loc=0, size=n)
+        data['C'] = 1
+
+        p = pd.DataFrame()
+        p['X'] = np.linspace(-2.5, 2.5, 20)
+        p['F'] = 1.3
+        p['C'] = 1
+
+        def psi(theta):
+            return ee_regression(theta,
+                                 X=data[['C', 'X']], y=data['Y'],
+                                 model='linear', offset=data['F'])
+
+        estr = MEstimator(psi, init=[0., 0.])
+        estr.estimate(solver='lm')
+        returned = regression_predictions(X=p[['C', 'X']], theta=estr.theta, covariance=estr.variance, offset=p['F'])
+
+        # Statsmodels function equivalent
+        glm = smf.glm("Y ~ X", data, offset=data['F']).fit(cov_type="HC1")
+        expected = np.asarray(glm.get_prediction(p, offset=p['F']).summary_frame()).copy()
+        expected[:, 1] = expected[:, 1]**2
+
+        npt.assert_allclose(returned, expected, atol=1e-6)
+
     def test_survival_exp_survival(self, bcancer):
         times, events = bcancer['t'], bcancer['delta']
         times_to_predict = [10, 20, 30, 50, 80, 90, 100, 150, 175, 200, 250]
