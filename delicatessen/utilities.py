@@ -597,7 +597,7 @@ def regression_predictions(X, theta, covariance, offset=None, alpha=0.05):
     if offset is None:                                 # When offset is None
         offset = 0                                     # ... modify by adding a zero (i.e., no mod)
     else:                                              # Otherwise
-        offset = np.asarray(offset)[:, None]           # ... ensure that a NumPy array is passed forward
+        offset = np.asarray(offset)                    # ... keep the offset aligned with the 1-D predictions
 
     # Setup inputs for matrix multiplications
     x = np.asarray(X)

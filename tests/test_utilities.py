@@ -533,6 +533,24 @@ class TestPredictions:
 
         npt.assert_allclose(returned, expected, atol=1e-6)
 
+    @pytest.mark.parametrize('X, theta, offsets', [
+        ([[1., 0.], [1., 1.], [1., 2.]], [1., 2.], np.array([10., 20., 30.])),
+        ([[1., 0.], [1., 1.], [1., 2.]], [1., 2.], [10., -20., 0.]),
+        ([[1.], [2.], [3.]], [2.], pd.Series([10., 20., 30.])),
+        ([[1., 2.]], [1., 2.], [10.]),
+        (np.empty((0, 2)), [1., 2.], []),
+    ], ids=['array', 'list', 'series-one-predictor', 'one-row', 'empty'])
+    def test_regression_predictions_offset(self, X, theta, offsets):
+        covariance = np.eye(len(theta)) * 0.01
+        baseline = regression_predictions(X=X, theta=theta, covariance=covariance)
+        expected = baseline.copy()
+        expected[:, [0, 2, 3]] += np.asarray(offsets)[:, None]
+
+        returned = regression_predictions(X=X, theta=theta, covariance=covariance, offset=offsets)
+
+        assert returned.shape == (len(X), 4)
+        npt.assert_allclose(returned, expected)
+
     def test_regression_predictions_logit(self):
         n = 1000
         data = pd.DataFrame()
