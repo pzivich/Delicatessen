@@ -1797,6 +1797,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_poisson_identity(self, data_cp):
         d = data_cp
 
@@ -1843,6 +1844,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_poisson_sqrt(self, data_cp):
         d = data_cp
 
@@ -1889,6 +1891,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_binomial_log(self, data_b):
         d = data_b
 
@@ -1912,6 +1915,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_binomial_identity(self, data_b):
         d = data_b
 
@@ -2091,6 +2095,7 @@ class TestEstimatingEquationsGLM:
                             alpha_param,
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_gamma_identity(self, data_g):
         d = data_g
 
@@ -2131,6 +2136,7 @@ class TestEstimatingEquationsGLM:
                             alpha_param,
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_gamma_inverse(self, data_g):
         d = data_g
 
@@ -2201,6 +2207,7 @@ class TestEstimatingEquationsGLM:
                             uestr.theta,
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_invnormal_identity(self, data_cp):
         d = data_cp
 
@@ -2463,6 +2470,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(cov_mat[2, -1]),
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_nb_identity(self, data_cpp):
         d = data_cpp
 
