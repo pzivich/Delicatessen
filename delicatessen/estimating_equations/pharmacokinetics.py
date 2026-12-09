@@ -5,6 +5,7 @@
 import numpy as np
 
 from delicatessen.utilities import robust_loss_functions
+from delicatessen.estimating_equations.processing import prep_vector
 
 
 def ee_emax(theta, dose, response, robust=None, k=None):
@@ -121,25 +122,25 @@ def ee_emax(theta, dose, response, robust=None, k=None):
     concentration in the intact animal and man. *Journal of Theoretical Biology*, 20(2), 173-201.
     """
     # Processing inputs
-    X = np.asarray(dose)                                         # Convert to NumPy array
-    y = np.asarray(response)                                     # Convert to NumPy array
+    r = prep_vector(response, name='response')                   # Convert to NumPy array
+    d = prep_vector(dose, name='dose', n_obs=r.shape[0])         # Convert to NumPy array
     e_0 = theta[0]                                               # Minimum effect parameter
     e_max = theta[1]                                             # Max effect parameter
     e_50 = theta[2]                                              # 50% max effect parameter
 
     # Computing predicted value and residuals
-    yhat = e_0 + (e_max * X) / (e_50 + X)                        # Predicted response
-    residual = y - yhat                                          # Response-contribution
+    rhat = e_0 + (e_max * d) / (e_50 + d)                        # Predicted response
+    residual = r - rhat                                          # Response-contribution
 
     # Outlier-robust function
-    if robust is not None:
-        residual = robust_loss_functions(residual=residual,
-                                         loss=robust, k=k)
+    if robust is not None:                                       # Option for robust E-max model
+        residual = robust_loss_functions(residual=residual,      # ... corresponding residual
+                                         loss=robust, k=k)       # ... and specifications
 
     # Computing estimating equations
-    ee_0 = residual                                        # E_min estimating equation
-    ee_max = residual * (X / (e_50 + X))                   # E_max estimating equation
-    ee_ec50 = residual * ((-e_max * X) / ((e_50 + X)**2))  # E_50 estimating equation
+    ee_0 = residual                                              # E_min estimating equation
+    ee_max = residual * (d / (e_50 + d))                         # E_max estimating equation
+    ee_ec50 = residual * ((-e_max * d) / ((e_50 + d)**2))        # E_50 estimating equation
 
     # Returning stacked estimating equations
     return np.vstack([ee_0, ee_max, ee_ec50])
@@ -224,9 +225,10 @@ def ee_emax_ed(theta, dose, delta, ed50):
     ----------
     Bonate PL. *Pharmacokinetic-Pharmacodynamic Modeling and Simulation* 2nd edition. pg 153.
     """
-    size = np.ones(np.asarray(dose).shape[0])
-    ed_delta = delta / (1-delta) * ed50 - theta
-    return size * ed_delta   # Returning estimating equations
+    d = prep_vector(dose, name='dose')            # Converting to array to get shape
+    n_obs = np.ones(d.shape[0])                   # Getting the number of observations
+    ed_delta = delta / (1-delta) * ed50 - theta   # Transformation for estimating function
+    return n_obs * ed_delta                       # Returning estimating equations
 
 
 def ee_loglogistic(theta, dose, response, robust=None, k=None):
@@ -389,27 +391,27 @@ def ee_loglogistic(theta, dose, response, robust=None, k=None):
     Ritz C, Baty F, Streibig JC, & Gerhard D. (2015). Dose-response analysis using R. *PloS One*, 10(12), e0146021.
     """
     # Processing inputs
-    X = np.asarray(dose)               # Convert to NumPy array
-    X = np.where(X == 0, 1e-9, X)      # Removing dose of zero
-    y = np.asarray(response)           # Convert to NumPy array
-    e_0 = theta[0]                     # Minimum effect parameter
-    e_max = theta[1]                   # Max effect parameter
-    e_50 = theta[2]                    # 50% max effect parameter
-    steep = theta[3]                   # Steepness parameter
+    r = prep_vector(response, name='response')             # Convert to NumPy array
+    d = prep_vector(dose, name='dose', n_obs=r.shape[0])   # Convert to NumPy array
+    d = np.where(d == 0, 1e-9, d)                          # Removing dose of zero
+    e_0 = theta[0]                                         # Minimum effect parameter
+    e_max = theta[1]                                       # Max effect parameter
+    e_50 = theta[2]                                        # 50% max effect parameter
+    steep = theta[3]                                       # Steepness parameter
 
     # Creating variables for computations
-    rho = (X / e_50) ** steep                          # Short-hand for rho
-    yhat = e_0 + (e_max - e_0) / (1 + rho)             # Predicted value of the response
+    rho = (d / e_50) ** steep                          # Shorthand for rho
+    rhat = e_0 + (e_max - e_0) / (1 + rho)             # Predicted value of the response
     # This version does not work with autodiff. So, doing the np.where above instead
     # nested_log = np.log(X / e_50,                    # ... to avoid dose=0 issues only take log
     #                     where=0 < X)                 # ... where dose>0 (otherwise puts zero in place)
-    nested_log = np.where(X > 0, np.log(X / e_50), 0)  # Handling when dose = 0
-    residual = y - yhat
+    nested_log = np.where(d > 0, np.log(d / e_50), 0)  # Handling when dose = 0
+    residual = r - rhat
 
     # Outlier-robust function
-    if robust is not None:
-        residual = robust_loss_functions(residual=residual,
-                                         loss=robust, k=k)
+    if robust is not None:                                       # Option for robust E-max model
+        residual = robust_loss_functions(residual=residual,      # ... corresponding residual
+                                         loss=robust, k=k)       # ... and specifications
 
     # Score functions of the log-logistic model
     llimit = 1 - 1/(1 + rho)                                     # Gradient for lower limit
@@ -519,11 +521,15 @@ def ee_loglogistic_ed(theta, dose, delta, lower, upper, ed50, steepness):
     Inderjit, Streibig JC, & Olofsdotter M. (2002). Joint action of phenolic acid mixtures and its significance in
     allelopathy research. *Physiologia Plantarum*, 114(3), 422-428.
     """
+    d = prep_vector(dose, name='dose')               # Convert to NumPy array
+
+    # Logic for whether curve increases or decreases
     if steepness < 0:
         level = upper*delta - lower*(1-delta)
     else:
         level = upper*(1-delta) - lower*delta
-    rho = (theta / ed50) ** steepness                          # Theta is the corresponds ED(alpha) value
-    response = lower + (upper - lower) / (1 + rho)             # Formula for the response
-    ed_delta = response - level                                # Effective dose
-    return np.ones(np.asarray(dose).shape[0]) * ed_delta       # Return estimating equation
+
+    rho = (theta / ed50) ** steepness                # Theta is the corresponds ED(alpha) value
+    response = lower + (upper - lower) / (1 + rho)   # Formula for the response
+    ed_delta = response - level                      # Effective dose
+    return np.ones(d.shape[0]) * ed_delta            # Return estimating equation
