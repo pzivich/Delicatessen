@@ -9,7 +9,7 @@ from scipy.stats import norm
 from scipy.stats import t as tdist
 from scipy.optimize import OptimizeWarning
 
-from delicatessen.errors import check_alpha_level, check_variance_is_not_none
+from delicatessen.errors import check_alpha_level, check_variance_is_not_none, check_psi_format
 from delicatessen.sandwich import (compute_bread, compute_meat, _invert_bread_, build_sandwich,
                                    finite_sample_correction,
                                    compute_confidence_bands)
@@ -25,6 +25,9 @@ class _GeneralEstimator:
             self._subset_ = subset                     # ... when None, set as None
         else:                                          # Otherwise
             self._subset_ = sorted(subset)             # ... ensure it is sorted
+
+        # Error checking for format of stacked equations
+        check_psi_format(stacked_equations=stacked_equations)
 
         # Small sample correction details
         self._small_sample_correction_ = finite_correction
@@ -786,9 +789,9 @@ class MEstimator(_GeneralEstimator):
                    v=theta)                            # ... with current iteration solver values
             full_theta = self._theta_buffer_           # ... update name convention to match no-subset
 
-        stacked_equations = np.asarray(self.stacked_equations(full_theta))  # Returning stacked equation
-        return self._eval_ee_(stacked_equations=stacked_equations,          # Passing to evaluating function
-                              subset=self._subset_)                         # ... with specified subset
+        stacked_equations = np.asarray(self.stacked_equations(theta=full_theta))  # Returning stacked equation
+        return self._eval_ee_(stacked_equations=stacked_equations,                # Passing to evaluating function
+                              subset=self._subset_)                               # ... with specified subset
 
     @staticmethod
     def _solve_coefficients_(stacked_equations, init, method, maxiter, tolerance):
@@ -1228,10 +1231,10 @@ class GMMEstimator(_GeneralEstimator):
             full_theta = self._theta_buffer_           # ... update name convention to match no-subset
 
         # Evaluating estimating functions
-        stacked_equations = np.asarray(self.stacked_equations(full_theta))  # Returning stacked equation
-        est_eqtns = self._eval_ee_(stacked_equations=stacked_equations,     # Passing to evaluating function
-                                   subset=None)                             # ... with specified subset
-        est_eqtns = est_eqtns / self.n_obs                                  # Scaling EE by n (helpful for minimizer)
+        stacked_equations = np.asarray(self.stacked_equations(theta=full_theta))  # Returning stacked equation
+        est_eqtns = self._eval_ee_(stacked_equations=stacked_equations,           # Passing to evaluating function
+                                   subset=None)                                   # ... with specified subset
+        est_eqtns = est_eqtns / self.n_obs                                        # Scaling EE by n (for minimizer)
 
         # Evaluating GMM estimator at given theta
         return np.dot(np.dot(est_eqtns, self.weight_matrix), est_eqtns)

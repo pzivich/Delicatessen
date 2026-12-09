@@ -11,7 +11,7 @@ import numpy as np
 from scipy.optimize import approx_fprime
 from scipy.stats import norm
 
-from delicatessen.errors import check_alpha_level
+from delicatessen.errors import check_alpha_level, check_psi_format
 from delicatessen.derivative import auto_differentiation, approx_differentiation
 
 
@@ -106,6 +106,8 @@ def compute_sandwich(stacked_equations, theta, deriv_method='approx', dx=1e-9, a
 
     Stefanski LA, & Boos DD. (2002). The calculus of M-estimation. The American Statistician, 56(1), 29-38.
     """
+    check_psi_format(stacked_equations)
+
     # Evaluating at provided theta values
     evald_theta = np.asarray(stacked_equations(theta=theta))        # Evaluating EE at theta-hat
     if len(theta) == 1:                                             # Number of parameters
@@ -178,6 +180,8 @@ def compute_bread(stacked_equations, theta, deriv_method, dx=1e-9):
     array :
         Returns a `p`-by-`p` NumPy array for the input ``theta``, where ``p = len(theta)``
     """
+    check_psi_format(stacked_equations)
+
     def estimating_equation(input_theta):
         ef = np.asarray(stacked_equations(theta=input_theta))
         if ef.ndim == 1:
@@ -301,6 +305,7 @@ def compute_meat(stacked_equations, theta):
     array :
         Returns a `p`-by-`p` NumPy array for the input ``theta``, where ``p = len(theta)``
     """
+    check_psi_format(stacked_equations)
     evald_theta = np.asarray(stacked_equations(theta=theta))  # Evaluating EE at theta-hat
     return np.dot(evald_theta, evald_theta.T)                 # Return the fast dot product calculation
 
