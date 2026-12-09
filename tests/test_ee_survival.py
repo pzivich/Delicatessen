@@ -578,12 +578,14 @@ class TestEstimatingEquationsDiscreteSurvival:
 
     def test_plogit_error_wdim(self, data):
         d = data
-        weight_short = [[1, 0, 0],
-                        [2, 1, 0],
-                        [3, 2, 1],
-                        [1, 2, 9],
-                        [1, 5, 0],
-                        [0.5, 6, 2.1]]
+        weight_short = [[1, 0],
+                        [2, 1],
+                        [3, 2],
+                        [1, 2],
+                        [1, 5],
+                        [0.5, 6],
+                        [1, 2],
+                        [1, 5]]
 
         def psi(theta):
             return ee_plogit(theta, X=d[['X', 'Z']], t=d['T'], delta=d['D'],

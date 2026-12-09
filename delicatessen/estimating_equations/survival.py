@@ -713,11 +713,11 @@ def ee_plogit(theta, X, t, delta, S=None, unique_times=None, weights=None):
     residual_matrix = (y_obs - y_pred) * in_risk_set                 # Computing residuals at time intervals matrix
 
     # Incorporating specified weights
-    weights = generate_weights(weights, n_obs=t.shape[0])            # Pre-processing weight argument
+    weights = generate_weights(weights, n_obs=t.shape[0],            # Pre-processing weight argument
+                               allow_matrix=True)                    # ... and allow for time-varying weights
     if weights.ndim == 2:
         if weights.shape[1] != n_time_steps or weights.shape[0] != t.shape[0]:
-            raise ValueError("If a 2D weight matrix is provided, it must (1) have the same number of rows as "
-                             "observations, and (2) match the number of time points. A total of "
+            raise ValueError("If a 2D weight matrix is provided, it must match the number of time points. A total of "
                              + str(t.shape[0]) + " observations were provided with "
                              + str(n_time_steps) + " time intervals, but the weight "
                              "matrix was " + str(weights.shape))
