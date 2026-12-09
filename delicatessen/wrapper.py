@@ -64,7 +64,9 @@ class WaxPaperMEstimator:
 
         Returns
         -------
-        [...]
+        Array, list
+            Returns a 2D array of the outputs and a list, where the list is the name of each of the corresponding
+            columns of the 2D array
         """
         # Error handling
         if self.estimator is None:
@@ -74,8 +76,23 @@ class WaxPaperMEstimator:
         return _process_estimator_(estimator=self.estimator, null=self.null, alpha=self.alpha)
 
     def show_options(self):
-        # TODO function to display all meta parameters being used
-        print("...details...")
+        """Prints the current options set for the M-estimator to the console.
+
+        Returns
+        -------
+        None
+        """
+        print("Options applied to M-estimator")
+        print("--------------------------------------------------------------")
+        fmt = "Solving algorithm: {:>10} | Max Iterations:     {:>10}"
+        print(fmt.format(self.solver, self.maxiter))
+        fmt = "Solving tolerance: {:>10} | Allow P-Inverse:    {:>10}"
+        print(fmt.format(self.tolerance, self.allow_pinv))
+        fmt = "Derivative Method: {:>10} | Deriv Approx:       {:>10}"
+        print(fmt.format(self.deriv_method, self.dx))
+        fmt = "Alpha:             {:>10} | Null:               {:>10}"
+        print(fmt.format(self.alpha, self.null))
+        print("--------------------------------------------------------------")
 
 
 class WaxPaperGMMEstimator:
@@ -91,7 +108,6 @@ class WaxPaperGMMEstimator:
     -------
     None
     """
-    # TODO function to display all meta parameters being used
     # Default parameter settings (can be over-written)
     overid_maxiter = 10
     overid_tolerance = 1e-9
@@ -144,7 +160,9 @@ class WaxPaperGMMEstimator:
 
         Returns
         -------
-        [...]
+        Array, list
+            Returns a 2D array of the outputs and a list, where the list is the name of each of the corresponding
+            columns of the 2D array
         """
         # Error handling
         if self.estimator is None:
@@ -154,8 +172,25 @@ class WaxPaperGMMEstimator:
         return _process_estimator_(estimator=self.estimator, null=self.null, alpha=self.alpha)
 
     def show_options(self):
-        # TODO function to display all meta parameters being used
-        print("...details...")
+        """Prints the current options set for the GMM-estimator to the console.
+
+        Returns
+        -------
+        None
+        """
+        print("Options applied to GMM-estimator")
+        print("--------------------------------------------------------------")
+        fmt = "Solving algorithm: {:>10} | Max Iterations:     {:>10}"
+        print(fmt.format(self.solver, self.maxiter))
+        fmt = "Solving tolerance: {:>10} | Allow P-Inverse:    {:>10}"
+        print(fmt.format(self.tolerance, self.allow_pinv))
+        fmt = "Derivative Method: {:>10} | Deriv Approx:       {:>10}"
+        print(fmt.format(self.deriv_method, self.dx))
+        fmt = "Alpha:             {:>10} | Null:               {:>10}"
+        print(fmt.format(self.alpha, self.null))
+        fmt = "OverID Iteration:  {:>10} | OverID Tolerance:   {:>10}"
+        print(fmt.format(self.overid_maxiter, self.overid_tolerance))
+        print("--------------------------------------------------------------")
 
 
 def _process_estimator_(estimator, null, alpha):
@@ -163,7 +198,9 @@ def _process_estimator_(estimator, null, alpha):
 
     Returns
     -------
-    [...]
+    Array, list
+        Returns a 2D array of the outputs and a list, where the list is the name of each of the corresponding
+        columns of the 2D array
     """
     # Extracting the key results (that show up in print_results)
     point = estimator.theta

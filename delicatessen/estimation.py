@@ -112,7 +112,7 @@ class _GeneralEstimator:
         Parameters
         ----------
         null: int, float, ndarray, optional
-            Null or reference for the the corresponding P-values. Default is 0.
+            Null or reference for the corresponding P-values. Default is 0.
 
         Returns
         -------
