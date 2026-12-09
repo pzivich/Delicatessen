@@ -6,6 +6,7 @@ import numpy as np
 
 from .regression import ee_regression, ee_glm, ee_cbps
 from delicatessen.utilities import logit, inverse_logit, identity
+from delicatessen.estimating_equations.processing import prep_vector, prep_matrix, generate_weights
 
 
 #################################################################
@@ -185,26 +186,26 @@ def ee_gformula(theta, y, X, X1, X0=None, force_continuous=False):
     *Journal of Epidemiology & Community Health*, 60(7), 578-586.
     """
     # Ensuring correct typing
-    X = np.asarray(X)                # Convert to NumPy array
-    y = np.asarray(y)                # Convert to NumPy array
-    X1 = np.asarray(X1)              # Convert to NumPy array
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=y.shape[0])     # Convert to NumPy array
+    X1 = prep_matrix(X1, name='X1', n_obs=y.shape[0])  # Convert to NumPy array
 
     # Error checking for misaligned shapes
     if X.shape != X1.shape:
         raise ValueError("The dimensions of X and X1 must be the same.")
 
     # Processing data depending on if two plans were specified
-    if X0 is None:                   # If no reference was specified
-        mu1 = theta[0]                  # ... only a single mean
-        beta = theta[1:]                # ... immediately followed by the regression parameters
-    else:                            # Otherwise difference and both plans are to be returned
-        X0 = np.asarray(X0)             # ... reference data to NumPy array
-        if X.shape != X0.shape:         # ... error checking for misaligned shapes
+    if X0 is None:                       # If no reference was specified
+        mu1 = theta[0]                   # ... only a single mean
+        beta = theta[1:]                 # ... immediately followed by the regression parameters
+    else:                                # Otherwise difference and both plans are to be returned
+        X0 = prep_matrix(X0, name='X0')  # ... reference data to NumPy array
+        if X.shape != X0.shape:          # ... error checking for misaligned shapes
             raise ValueError("The dimensions of X and X0 must be the same.")
-        mud = theta[0]                  # ... first parameter is mean difference
-        mu1 = theta[1]                  # ... second parameter is mean under X1
-        mu0 = theta[2]                  # ... third parameter is mean under X0
-        beta = theta[3:]                # ... remainder are for the regression model
+        mud = theta[0]                   # ... first parameter is mean difference
+        mu1 = theta[1]                   # ... second parameter is mean under X1
+        mu0 = theta[2]                   # ... third parameter is mean under X0
+        beta = theta[3:]                 # ... remainder are for the regression model
 
     # Checking outcome variable type
     if np.isin(y, [0, 1]).all() and not force_continuous:
@@ -361,11 +362,11 @@ def ee_ipw(theta, y, A, W, truncate=None, weights=None, weight_type='horvitz-tho
     *American Journal of Epidemiology*, 168(6), 656-664.
     """
     # Ensuring correct typing
-    W = np.asarray(W)                            # Convert to NumPy array
-    A = np.asarray(A)                            # Convert to NumPy array
-    y = np.asarray(y)                            # Convert to NumPy array
-    mu = theta[:3]                               # Extracting parameters of interest
-    beta = theta[3:]                             # Extracting out nuisance parameters
+    y = prep_vector(y, name='y')                    # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])  # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])  # Convert to NumPy array
+    mu = theta[:3]                                  # Extracting parameters of interest
+    beta = theta[3:]                                # Extracting out nuisance parameters
 
     # Estimating propensity score
     preds_reg = ee_regression(theta=beta,        # Using logistic regression
@@ -381,8 +382,7 @@ def ee_ipw(theta, y, A, W, truncate=None, weights=None, weight_type='horvitz-tho
         pi = np.clip(pi, a_min=truncate[0], a_max=truncate[1])
 
     # Processing external weights argument
-    if weights is None:
-        weights = 1
+    weights = generate_weights(weights, n_obs=y.shape[0])
 
     # Calculating weighted means
     if weight_type.lower() in ['horvitz-thompson', 'horvitz_thompson', 'horvitz']:
@@ -519,12 +519,12 @@ def ee_ipw_msm(theta, y, A, W, V, distribution, link, hyperparameter=None, trunc
     *American Journal of Epidemiology*, 168(6), 656-664.
     """
     # Ensuring correct typing
-    W = np.asarray(W)                            # Convert to NumPy array
-    V = np.asarray(V)                            # Convert to NumPy array
-    A = np.asarray(A)                            # Convert to NumPy array
-    y = np.asarray(y)                            # Convert to NumPy array
-    alpha = theta[:V.shape[1]]                   # Extracting out theta's for the MSM
-    beta = theta[V.shape[1]:]                    # Extracting out theta's for the PS model
+    y = prep_vector(y, name='y')                    # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])  # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])  # Convert to NumPy array
+    V = prep_matrix(V, name='V', n_obs=y.shape[0])  # Convert to NumPy array
+    alpha = theta[:V.shape[1]]                      # Extracting out theta's for the MSM
+    beta = theta[V.shape[1]:]                       # Extracting out theta's for the PS model
 
     # Estimating propensity score model
     preds_reg = ee_regression(theta=beta,        # Using logistic regression
@@ -541,9 +541,9 @@ def ee_ipw_msm(theta, y, A, W, V, distribution, link, hyperparameter=None, trunc
         pi = np.clip(pi, a_min=truncate[0], a_max=truncate[1])
 
     # Processing external weights argument
+    weights = generate_weights(weights, n_obs=y.shape[0])
     ipw = np.where(A == 1, 1/pi, 1/(1-pi))
-    if weights is not None:
-        ipw = ipw * weights
+    ipw = ipw * weights
 
     # Estimating the marginal structural model
     ee_msm = ee_glm(theta=alpha, X=V, y=y,                  # Regressing specified MSM
@@ -665,15 +665,14 @@ def ee_ipw_cbps(theta, y, A, W, weights=None, weight_type='horvitz-thompson'):
     propensity score. *American Journal of Epidemiology*, 180(6), 645-655.
     """
     # Ensuring correct typing
-    W = np.asarray(W)                            # Convert to NumPy array
-    A = np.asarray(A)                            # Convert to NumPy array
-    y = np.asarray(y)                            # Convert to NumPy array
-    mu = theta[:3]                               # Extracting parameters of interest
-    beta = theta[3:]                             # Extracting out nuisance parameters
+    y = prep_vector(y, name='y')                    # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])  # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])  # Convert to NumPy array
+    mu = theta[:3]                                  # Extracting parameters of interest
+    beta = theta[3:]                                # Extracting out nuisance parameters
 
     # Processing external weights argument
-    if weights is None:
-        weights = 1
+    weights = generate_weights(weights, n_obs=y.shape[0])
 
     # Estimating weights
     pi = inverse_logit(np.dot(W, beta))          # Getting Pr(A|W) from model
@@ -836,12 +835,12 @@ def ee_aipw(theta, y, A, W, X, X1, X0, truncate=None, force_continuous=False):
     Tsiatis AA. (2006). Semiparametric theory and missing data. Springer, New York, NY.
     """
     # Ensuring correct typing
-    y = np.asarray(y)              # Convert to NumPy array
-    A = np.asarray(A)              # Convert to NumPy array
-    W = np.asarray(W)              # Convert to NumPy array
-    X = np.asarray(X)              # Convert to NumPy array
-    X1 = np.asarray(X1)            # Convert to NumPy array
-    X0 = np.asarray(X0)            # Convert to NumPy array
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])     # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])     # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=y.shape[0])     # Convert to NumPy array
+    X1 = prep_matrix(X1, name='X1', n_obs=y.shape[0])  # Convert to NumPy array
+    X0 = prep_matrix(X0, name='X0', n_obs=y.shape[0])  # Convert to NumPy array
 
     # Checking some shapes
     if X.shape != X1.shape:
@@ -993,19 +992,17 @@ def ee_iv_causal(theta, y, A, Z, weights=None):
     *The Annals of Mathematical Statistics* 11(3), 284-300.
     """
     # Ensuring correct typing
-    y = np.asarray(y)                           # Convert to NumPy array
-    a = np.asarray(A)                           # Convert to NumPy array
-    z = np.asarray(Z)                           # Convert to NumPy array
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    a = prep_vector(A, name='A', n_obs=y.shape[0])     # Convert to NumPy array
+    z = prep_vector(Z, name='Z', n_obs=y.shape[0])     # Convert to NumPy array
+    theta = prep_vector(theta, name='theta')           # Convert to NumPy array
 
     # Processing weights argument
-    if weights is None:
-        weight = 1
-    else:
-        weight = np.asarray(weights)
+    weights = generate_weights(weights, n_obs=y.shape[0])
 
     # Usual Instrumental Variable estimator
-    ee_prz = weight * (z - theta[1])
-    ee_iva = weight * (y - theta[0] * a) * (z - theta[1])
+    ee_prz = weights * (z - theta[1])
+    ee_iva = weights * (y - theta[0] * a) * (z - theta[1])
 
     # Output 2-by-n array
     return np.vstack([ee_iva, ee_prz])
@@ -1143,18 +1140,18 @@ def ee_2sls(theta, y, A, Z, W=None, weights=None):
     *American Journal of Epidemiology*, 194(2), 552-553.
     """
     # Ensuring correct typing
-    y = np.asarray(y)                             # Convert to NumPy array
-    a = np.asarray(A)                             # Convert to NumPy array
-    Z = np.asarray(Z)                             # Convert to NumPy array
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    a = prep_vector(A, name='A', n_obs=y.shape[0])     # Convert to NumPy array
+    Z = prep_matrix(Z, name='Z', n_obs=y.shape[0])     # Convert to NumPy array
 
     # Processing parameter vector
-    if W is None:                                 # Getting split point for the parameter vector
-        id2s = 1                                  # ... 2 is split if no exogenous covariates
-    else:                                         # Getting split point if given some covariates
-        W = np.asarray(W)                         # ... and convert to NumPy array
-        id2s = 1 + W.shape[1]                     # ... split point for first and second stage parameters
-    beta = theta[:id2s]                           # Second-stage parameters
-    alpha = theta[id2s:]                          # First-stage parameters
+    if W is None:                                       # Getting split point for the parameter vector
+        id2s = 1                                        # ... 2 is split if no exogenous covariates
+    else:                                               # Getting split point if given some covariates
+        W = prep_matrix(W, name='W', n_obs=y.shape[0])  # Convert to NumPy array
+        id2s = 1 + W.shape[1]                           # ... split point for first and second stage parameters
+    beta = theta[:id2s]                                 # Second-stage parameters
+    alpha = theta[id2s:]                                # First-stage parameters
 
     # Processing for design matrices
     if W is not None:                             # Check if exogenous covariates provided
@@ -1362,19 +1359,17 @@ def ee_gestimation_snmm(theta, y, A, W, V, X=None, model='linear', weights=None)
     time-varying confounding. *Epidemiologic Methods*, 5(1), 37-56.
     """
     # Ensuring correct typing
-    y = np.asarray(y)[:, None]                  # Convert to NumPy array and converting shape
-    A = np.asarray(A)                           # Convert to NumPy array
-    W = np.asarray(W)                           # Convert to NumPy array
-    V = np.asarray(V)                           # Convert to NumPy array
-    eq_add = []                                 # Storage for outcome model, default is empty (none)
-    pdiv = V.shape[1]                           # Extracting number of SMM parameters
-    qdiv = W.shape[1] + pdiv                    # Extracting number of E[A|W] parameters
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])     # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])     # Convert to NumPy array
+    V = prep_matrix(V, name='V', n_obs=y.shape[0])     # Convert to NumPy array
+    y = y[:, None]                                     # Convert to expected shape
+    eq_add = []                                        # Storage for outcome model, default is empty (none)
+    pdiv = V.shape[1]                                  # Extracting number of SMM parameters
+    qdiv = W.shape[1] + pdiv                           # Extracting number of E[A|W] parameters
 
     # Processing weights argument
-    if weights is None:
-        weight = 1
-    else:
-        weight = np.asarray(weights)
+    weights = generate_weights(weights, n_obs=y.shape[0])
 
     # Extracting theta value for ease
     phi = np.asarray(theta[0: pdiv])[:, None]   # theta parameters for the SMM
@@ -1405,7 +1400,7 @@ def ee_gestimation_snmm(theta, y, A, W, V, X=None, model='linear', weights=None)
 
     # Estimating functions for the corresponding g-estimator of SMM
     if X is not None:                                            # Specifying an outcome model for efficient
-        X = np.asarray(X)                                        # ... convert X to NumPy array
+        X = prep_matrix(X, name='X', n_obs=y.shape[0])           # Convert to NumPy array
         ee_out = ee_regression(theta=beta,                       # ... outcome model with beta
                                X=X, y=h_phi[:, 0],               # ... for E[h(phi)|W]
                                model=model,                      # ... transformation to consider
@@ -1421,7 +1416,7 @@ def ee_gestimation_snmm(theta, y, A, W, V, X=None, model='linear', weights=None)
 
     # Estimating function for the structural mean model
     y0_resid = h_phi - yhat
-    ee_smm = weight * (a_resid * y0_resid * V).T
+    ee_smm = weights * (a_resid * y0_resid * V).T
 
     # Output (b+c)-by-n array
     stacked_ee = [ee_smm,            # SMM parameters
@@ -1578,20 +1573,18 @@ def ee_gestimation_snmm_iv(theta, y, Z, A, W, V, X=None, model='linear', model_i
     *Statist Sci*, 29(4), 707-731.
     """
     # Ensuring correct typing
-    y = np.asarray(y)[:, None]                  # Convert to NumPy array and converting shape
-    Z = np.asarray(Z)                           # Convert to NumPy array
-    A = np.asarray(A)                           # Convert to NumPy array
-    W = np.asarray(W)                           # Convert to NumPy array
-    V = np.asarray(V)                           # Convert to NumPy array
-    eq_add = []                                 # Storage for outcome model, default is empty (none)
-    pdiv = V.shape[1]                           # Extracting number of SMM parameters
-    qdiv = W.shape[1] + pdiv                    # Extracting number of E[A|W] parameters
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    A = prep_vector(A, name='A', n_obs=y.shape[0])     # Convert to NumPy array
+    Z = prep_vector(Z, name='Z', n_obs=y.shape[0])     # Convert to NumPy array
+    W = prep_matrix(W, name='W', n_obs=y.shape[0])     # Convert to NumPy array
+    V = prep_matrix(V, name='V', n_obs=y.shape[0])     # Convert to NumPy array
+    y = y[:, None]                                     # Convert to expected shape
+    eq_add = []                                        # Storage for outcome model, default is empty (none)
+    pdiv = V.shape[1]                                  # Extracting number of SMM parameters
+    qdiv = W.shape[1] + pdiv                           # Extracting number of E[A|W] parameters
 
     # Processing weights argument
-    if weights is None:
-        weight = 1
-    else:
-        weight = np.asarray(weights)
+    weights = generate_weights(weights, n_obs=y.shape[0])
 
     # Extracting theta value for ease
     phi = np.asarray(theta[0: pdiv])[:, None]   # theta parameters for the SMM
@@ -1632,7 +1625,7 @@ def ee_gestimation_snmm_iv(theta, y, Z, A, W, V, X=None, model='linear', model_i
 
     # Estimating functions for the corresponding g-estimator of SMM
     if X is not None:                                            # Specifying an outcome model for efficient
-        X = np.asarray(X)                                        # ... convert X to NumPy array
+        X = prep_matrix(X, name='X', n_obs=y.shape[0])           # Convert to NumPy array
         ee_out = ee_regression(theta=beta,                       # ... outcome model with beta
                                X=X, y=h_phi[:, 0],               # ... for E[h(phi)|W]
                                model=model,                      # ... transformation to consider
@@ -1648,7 +1641,7 @@ def ee_gestimation_snmm_iv(theta, y, Z, A, W, V, X=None, model='linear', model_i
 
     # Estimating function for the structural mean model
     y0_resid = h_phi - yhat
-    ee_smm = weight * (a_resid * y0_resid * V).T
+    ee_smm = weights * (a_resid * y0_resid * V).T
 
     # Output (b+c)-by-n array
     stacked_ee = [ee_smm,            # SMM parameters
@@ -1738,15 +1731,18 @@ def ee_bounds_ace(theta, y, A):
     Zivich PN. (2026). Unifying statistical and mathematical modeling through a causal inference lens. *Patterns*,
     7(11), 101637.
     """
+    y = prep_vector(y, name='y')                       # Convert to NumPy array
+    a = prep_vector(A, name='a', n_obs=y.shape[0])     # Convert to NumPy array
+
     # Computing the lower bound for ACE
-    y1_lower = np.where(A == 1, y, 0)               # Everyone with A=1 but didn't would have not had the outcome
-    y0_lower = np.where(A == 1, 1, y)               # Everyone with A=1 would have had the outcome otherwise
-    ef_lower_b =  y1_lower - y0_lower - theta[0]    # Computing the lower bound
+    y1_lower = np.where(a == 1, y, 0)                  # Everyone with A=1 but didn't would have not had the outcome
+    y0_lower = np.where(a == 1, 1, y)                  # Everyone with A=1 would have had the outcome otherwise
+    ef_lower_b =  y1_lower - y0_lower - theta[0]       # Computing the lower bound
 
     # Upper bound
-    y1_upper = np.where(A == 1, y, 1)               # Everyone with A=1 but didn't would have had the outcome
-    y0_upper = np.where(A == 1, 0, y)               # Everyone with A=1 would not have had the outcome otherwise
-    ef_upper_b =  y1_upper - y0_upper - theta[1]    # Computing the upper bound
+    y1_upper = np.where(a == 1, y, 1)                  # Everyone with A=1 but didn't would have had the outcome
+    y0_upper = np.where(a == 1, 0, y)                  # Everyone with A=1 would not have had the outcome otherwise
+    ef_upper_b =  y1_upper - y0_upper - theta[1]       # Computing the upper bound
 
     # Return stacked estimating function for the boundary points
     return np.vstack([ef_lower_b, ef_upper_b])
@@ -1925,11 +1921,16 @@ def ee_mean_sensitivity_analysis(theta, y, delta, X, q_eval, H_function):
     *Statistical models in epidemiology, the environment, and clinical trials* (pp. 1-94). New York, NY:
     Springer New York.
     """
-    delta = np.asarray(delta)[:, None]       # Convert to NumPy array and ensure correct shape for matrix algebra
-    y = np.asarray(y)[:, None]               # Convert to NumPy array and ensure correct shape for matrix algebra
-    X = np.asarray(X)                        # Convert to NumPy array
-    qy = np.asarray(q_eval)[:, None]         # Convert to NumPy array and ensure correct shape for matrix algebra
-    beta = np.asarray(theta[1:])[:, None]    # Convert to NumPy array and ensure correct shape for matrix algebra
+    y = prep_vector(y, name='y')                                # Convert to NumPy array
+    delta = prep_vector(delta, name='delta', n_obs=y.shape[0])  # Convert to NumPy array
+    y = y[:, None]                                              # Convert to correct shape for matrix algebra
+    delta = delta[:, None]                                      # Convert to correct shape for matrix algebra
+    X = prep_matrix(X, name='X', n_obs=y.shape[0])              # Convert to NumPy array
+
+    qy = prep_vector(q_eval, name='q_eval')                 # Convert to NumPy array
+    qy = qy[:, None]                                        # Convert to correct shape for matrix algebra
+    beta = prep_vector(theta[1:], name='theta')             # Convert to NumPy array
+    beta = beta[:, None]                                    # Convert to correct shape for matrix algebra
 
     # Predicted values from design matrix and nuisance coefficients
     pred_values = np.dot(X, beta)                                # dot product for speed (like regression)
