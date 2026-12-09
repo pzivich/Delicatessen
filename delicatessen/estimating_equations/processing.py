@@ -23,7 +23,7 @@ def prep_vector(x, name, n_obs=None):
 
     # Some error checking procedures regarding shape and size
     if x_array.ndim != 1:
-        raise ValueError("`" + name + "` must be one-dimensional vector, "
+        raise ValueError("`" + name + "` must be a one-dimensional vector, "
                          "but an input with shape " + str(x_array.shape) + " was provided.")
     if n_obs is not None and x_array.shape[0] != n_obs:
         raise ValueError("`" + name + "` has " + str(x_array.shape[0]) + " observations, but " + str(n_obs)
@@ -55,7 +55,7 @@ def prep_matrix(X, name, n_obs=None):
 
     # Some error checking procedures regarding shape and size
     if X_array.ndim != 2:
-        raise ValueError("`" + name + "` must be two-dimensional vector (rows are observations, columns are "
+        raise ValueError("`" + name + "` must be a two-dimensional vector (rows are observations, columns are "
                         "variables), but an input with shape " + str(X_array.shape) + " was provided.")
     if n_obs is not None and X_array.shape[0] != n_obs:
         raise ValueError("`" + name + "` has " + str(X_array.shape[0]) + " rows, but " + str(n_obs)

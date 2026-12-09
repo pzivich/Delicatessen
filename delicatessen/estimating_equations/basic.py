@@ -6,7 +6,7 @@ import warnings
 
 import numpy as np
 from delicatessen.utilities import robust_loss_functions
-from delicatessen.estimating_equations.processing import generate_weights
+from delicatessen.estimating_equations.processing import prep_vector, generate_weights
 
 
 #################################################################
@@ -70,7 +70,7 @@ def ee_mean(theta, y, weights=None):
     (pp. 297-337). Springer, New York, NY.
     """
     # Convert input y values to NumPy array
-    y_array = np.asarray(y)
+    y_array = prep_vector(y, name='y')
 
     # Allowing for a weighted mean
     w = generate_weights(weights=weights, n_obs=y_array.shape[0])
@@ -159,12 +159,15 @@ def ee_mean_robust(theta, y, k, loss='huber', lower=None, upper=None):
 
     Huber PJ, Ronchetti EM. (2009) Robust Statistics 2nd Edition. Wiley. pgs 98-100
     """
+    # Convert y to array
+    y = prep_vector(y, name='y')
+
     # Calculate the robust loss function of the residuals for the mean
-    return robust_loss_functions(residual=np.asarray(y) - theta,   # Convert y to array and calculate residual
-                                 k=k,                              # ... hyperparameter for loss function
-                                 loss=loss,                        # ... chosen loss function to use
-                                 a=lower,                          # ... lower limit (Hampel only)
-                                 b=upper)                          # ... upper limit (Hampel only)
+    return robust_loss_functions(residual=y - theta,    # Convert y to array and calculate residual
+                                 k=k,                   # ... hyperparameter for loss function
+                                 loss=loss,             # ... chosen loss function to use
+                                 a=lower,               # ... lower limit (Hampel only)
+                                 b=upper)               # ... upper limit (Hampel only)
 
 
 def ee_mean_geometric(theta, y, weights=None, log_theta=True):
@@ -236,7 +239,7 @@ def ee_mean_geometric(theta, y, weights=None, log_theta=True):
     *Survey Methodology*, 37(1), 103-108.
     """
     # Convert input y values to NumPy array
-    y_array = np.asarray(y)
+    y_array = prep_vector(y, name='y')
 
     # Allowing for a weighted mean
     w = generate_weights(weights=weights, n_obs=y_array.shape[0])
@@ -312,7 +315,7 @@ def ee_mean_variance(theta, y):
     (pp. 297-337). Springer, New York, NY.
     """
     # Convert input y values to NumPy array
-    y_array = np.asarray(y)
+    y_array = prep_vector(y, name='y')
 
     # Output 2-by-n matrix of estimating equations
     return (y_array - theta[0],                  # Estimating equation for mean
@@ -396,7 +399,7 @@ def ee_percentile(theta, y, q):
         raise ValueError("`q` must be (0, 1)")
 
     # Convert input y values to NumPy array
-    y_array = np.asarray(y)
+    y_array = prep_vector(y, name='y')
 
     # Output 1-by-n array of the estimating equations
     return q - 1*(y_array <= theta)
@@ -473,7 +476,7 @@ def ee_positive_mean_deviation(theta, y):
                   UserWarning)
 
     # Convert input y values to NumPy array
-    y_array = np.asarray(y)
+    y_array = prep_vector(y, name='y')
 
     # Calculating median with built-in estimating equation
     median = ee_percentile(theta=theta[1], y=y_array, q=0.5)
@@ -568,10 +571,10 @@ def ee_meta_random(theta, point_est, var_est):
     *Journal of research of the National Bureau of Standards*, 87(5), 377.
     """
     # Preparation of input shapes and object types
-    est_p = np.asarray(point_est)                            # Converting to NumPy array
-    est_v = np.asarray(var_est)                              # Converting to NumPy array
-    mu, tau_sq = theta                                       # Subsetting parameters to informative names
-    k = len(est_p)                                           # Number of observations
+    est_p = prep_vector(point_est, name='point_est')                     # Converting to NumPy array
+    est_v = prep_vector(var_est, name='var_est', n_obs=est_p.shape[0])   # Converting to NumPy array
+    mu, tau_sq = theta                                                   # Subsetting parameters to informative names
+    k = len(est_p)                                                       # Number of observations
     tau_sq = np.exp(tau_sq)
 
     # Constructing study-specific weight
@@ -694,13 +697,10 @@ def ee_auc(theta, x_vals, y_vals, n_obs, method='left'):
     Janssens ACJ & Martens FK. (2020). Reflection on modern methods: Revisiting the area under the ROC Curve.
     *International Journal of Epidemiology*, 49(4), 1397-1403.
     """
-    xks = np.asarray(x_vals)
-    yks = np.asarray(y_vals)
+    xks = prep_vector(x_vals, name='x_vals')
+    yks = prep_vector(y_vals, name='y_vals', n_obs=xks.shape[0])
 
     # Error checking that inputs are as expected
-    if xks.shape[0] != yks.shape[0]:
-        raise ValueError("The input `x_vals` and `y_vals` must have the same length. The input X has length "
-                         + str(xks.shape[0]) + " while the input Y has length " + str(yks.shape[0]))
     if sorted(xks) != list(xks):
         raise ValueError("The provided `x_vals` should be sorted in ascending order, but it was detected that they "
                          "are not sorted.")
