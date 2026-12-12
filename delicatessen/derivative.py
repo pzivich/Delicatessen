@@ -320,11 +320,13 @@ class PrimalTangentPairs:
         # Processing of the inputs into the class, both initial and recursive calls
         if isinstance(primal, PrimalTangentPairs):    # If given a PrimalTangentPair input
             if isinstance(primal.primal, np.ndarray):
-                raise ValueError("... order of operations issue... I am getting an array an input")
+                raise ValueError("This check captures order of operations issues. There is an ordering issue as "
+                                 "the primal element appears to be an array. Please open an Issue on GitHub.")
             self.primal = primal.primal               # ... extract the primal element from input
         else:                                         # Else
             if isinstance(primal, np.ndarray):
-                raise ValueError("... order of operations issue... I am getting an array an input")
+                raise ValueError("This check captures order of operations issues. There is an ordering issue as "
+                                 "the primal element appears to be an array. Please open an Issue on GitHub.")
             self.primal = primal                      # ... directly save as new primal
         self.tangent = tangent                        # Store the tangent
 

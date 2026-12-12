@@ -6,7 +6,7 @@ import numpy as np
 
 from delicatessen.utilities import inverse_logit
 from delicatessen.estimating_equations.regression import ee_regression
-from delicatessen.estimating_equations.processing import generate_weights
+from delicatessen.estimating_equations.processing import prep_vector, prep_matrix, generate_weights
 
 
 def ee_rogan_gladen(theta, y, y_star, r, weights=None):
@@ -116,16 +116,16 @@ def ee_rogan_gladen(theta, y, y_star, r, weights=None):
     and applied examples. *International Journal of Epidemiology*, 53(2), dyae030.
     """
     # Processing inputs
-    y = np.asarray(y)                           # Convert to NumPy array
-    y_star = np.asarray(y_star)                 # Convert to NumPy array
-    r = np.asarray(r)                           # Convert to NumPy array
-    y = np.where(r == 1, -999, y)               # Removing NaN (or any other indicators) for Y in main
-    w = generate_weights(weights=weights,       # Formatting weights
-                         n_obs=y.shape[0])      # ... and processing if None
-    mu = theta[0]                               # Parameter for corrected proportion
-    mu_star = theta[1]                          # Means (corrected and naive)
-    sens = theta[2]                             # Parameters for the sensitivity model
-    spec = theta[3]                             # Parameters for the specificity model
+    y = prep_vector(y, name='y')                                      # Convert to NumPy array
+    y_star = prep_vector(y_star, name='y_star', n_obs=y.shape[0])     # Convert to NumPy array
+    r = prep_vector(r, name='r', n_obs=y.shape[0])                    # Convert to NumPy array
+    y = np.where(r == 1, -999, y)                                     # Removing NaN (or other indicators) for main Y
+    w = generate_weights(weights=weights,                             # Formatting weights
+                         n_obs=y.shape[0])                            # ... and processing if None
+    mu = theta[0]                                                     # Parameter for corrected proportion
+    mu_star = theta[1]                                                # Means (corrected and naive)
+    sens = theta[2]                                                   # Parameters for the sensitivity model
+    spec = theta[3]                                                   # Parameters for the specificity model
 
     # Estimating equation for naive (mismeasured) mean
     ee_naive_mean = r * w * (y_star - mu_star)  # Naive mean among obs
@@ -261,14 +261,11 @@ def ee_rogan_gladen_extended(theta, y, y_star, r, X, weights=None):
     35(2), 196-207.
     """
     # Processing inputs
-    y = np.asarray(y)                           # Convert to NumPy array
-    y_star = np.asarray(y_star)                 # Convert to NumPy array
-    r = np.asarray(r)                           # Convert to NumPy array
-    X = np.asarray(X)                           # Convert to NumPy array
-    if weights is None:                         # Handle weights argument
-        weights = 1                             # ... set all weight as 1
-    else:                                       # Otherwise
-        weights = np.asarray(weights)           # ... convert to NumPy array
+    y = prep_vector(y, name='y')                                    # Convert to NumPy array
+    y_star = prep_vector(y_star, name='y_star', n_obs=y.shape[0])   # Convert to NumPy array
+    r = prep_vector(r, name='r', n_obs=y.shape[0])                  # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=y.shape[0])                  # Convert to NumPy array
+    weights = generate_weights(weights, n_obs=y.shape[0])           # Handle weights argument
 
     # Preparing data for estimating equation operations
     nXp = X.shape[1] + 1                        # Index start for the NumPy matrices
@@ -464,17 +461,14 @@ def ee_regression_calibration(theta, beta, a, a_star, r, X=None, weights=None):
     confidence intervals for systematic within‐person measurement error. *Statistics in Medicine*, 8(9), 1051-1069.
     """
     # Processing inputs
-    a = np.asarray(a)                           # Convert to NumPy array
-    a_star = np.asarray(a_star)                 # Convert to NumPy array
-    r = np.asarray(r)                           # Convert to NumPy array
-    if X is None:                               # Intercept-only model
-        X = np.ones(a.shape)[:, None]           # ... intercept-only
-    else:                                       # User-specified design matrix
-        X = np.asarray(X)                       # ... convert to NumPy array
-    if weights is None:                         # Handle weights argument
-        weights = 1                             # ... set all weight as 1
-    else:                                       # Otherwise
-        weights = np.asarray(weights)           # ... convert to NumPy array
+    a = prep_vector(a, name='a')                                    # Convert to NumPy array
+    a_star = prep_vector(a_star, name='a_star', n_obs=a.shape[0])   # Convert to NumPy array
+    r = prep_vector(r, name='r', n_obs=a.shape[0])                  # Convert to NumPy array
+    if X is None:                                                   # Intercept-only model
+        X = np.ones(a.shape)[:, None]                               # ... intercept-only
+    else:                                                           # User-specified design matrix
+        X = prep_matrix(X, name='X', n_obs=a.shape[0])              # ... convert to NumPy array
+    weights = generate_weights(weights, n_obs=a.shape[0])           # Handle the weights argument
 
     # Preparing data for estimating equation operations
     a = np.where(r == 1, -999, a)               # Removing NaN (or any other indicators) for Y in main

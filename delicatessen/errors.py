@@ -2,6 +2,7 @@
 # Functions to raise common errors across functionalities
 #####################################################################################################################
 
+import inspect
 import numpy as np
 
 
@@ -90,3 +91,40 @@ def check_survival_data_valid(delta, time):
     time_no_nan = time[~np.isnan(time)]
     if not np.where(time_no_nan > 0, 1, 0).all():
         raise ValueError("All non-missing observed times must be non-negative for survival models.")
+
+
+def check_psi_format(stacked_equations):
+    """Error checking for the format of the supplied estimating functions. Particularly that the psi function is
+    constructed as we expect it to be.
+
+    Parameters
+    ----------
+    stacked_equations : function, callable
+        Function that returns a `v`-by-`n` NumPy array of the estimating equations. See provided examples in the
+        documentation for how to construct a set of estimating equations.
+
+    Returns
+    -------
+    None
+    """
+    if not callable(stacked_equations):
+        raise TypeError("`stacked_equations` must be a function, but an object of type "
+                        + type(stacked_equations).__name__ + " was provided.")
+
+    try:
+        sign = inspect.signature(stacked_equations)
+    except (TypeError, ValueError):          # some built-in callables have no inspectable signature
+        raise TypeError("The arguments of `stacked_equations` could not be inspected, so delicatessen cannot confirm "
+                        "that it accepts an argument named `theta`. This can happen with compiled or built-in "
+                        "functions. Instead, wrap it in a Python function, for example "
+                        "`def psi(theta): return your_function(theta)`.")
+
+    p = sign.parameters.get("theta")
+    if p is None or p.kind not in (p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY):
+        msg = ("`stacked_equations` must have an argument named `theta`, because it is called as "
+               "`stacked_equations(theta=...)`, but its signature is " + str(sign) +
+               ". Instead, define it as `def psi(theta): ...` or `lambda theta: ...`.")
+        if any(q.kind in (q.VAR_POSITIONAL, q.VAR_KEYWORD) for q in sign.parameters.values()):
+            msg += (" If it is wrapped by a decorator, apply `functools.wraps` in the decorator so that the "
+                    "original signature is visible.")
+        raise TypeError(msg)

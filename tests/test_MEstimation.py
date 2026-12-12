@@ -13,8 +13,7 @@ from scipy.optimize import root
 
 from delicatessen import MEstimator
 from delicatessen.utilities import inverse_logit
-from delicatessen.estimating_equations import ee_regression, ee_loglogistic
-from delicatessen.data import load_inderjit
+from delicatessen.estimating_equations import ee_regression, ee_mean_variance
 
 np.random.seed(236461)
 
@@ -604,6 +603,17 @@ class TestMEstimation:
         npt.assert_allclose(ns.bread, ys.bread, atol=1e-9)
         npt.assert_allclose(ns.meat, ys.meat, atol=1e-9)
         npt.assert_allclose(ns.variance, ys.variance, atol=1e-9)
+
+    def test_subset_doesnt_overwrite(self):
+        def psi(theta):
+            return ee_mean_variance(theta, y=y)
+
+        y = [1, 2, 3, 4]
+
+        # Integer starting set
+        estr = MEstimator(psi, init=[0, 1], subset=[0])
+        estr.estimate()
+        npt.assert_allclose(estr.theta[0], 2.5)
 
     def test_small_n_hc1(self):
         d = pd.DataFrame()

@@ -7,7 +7,7 @@ import numpy as np
 
 from delicatessen.estimating_equations import ee_auc
 from delicatessen.errors import check_survival_data_valid
-from delicatessen.estimating_equations.processing import generate_weights
+from delicatessen.estimating_equations.processing import prep_vector, prep_matrix, generate_weights
 from delicatessen.utilities import inverse_logit, standard_normal_cdf, standard_normal_pdf
 
 
@@ -124,9 +124,9 @@ def ee_survival_model(theta, t, delta, distribution, weights=None):
     Collett D. (2015). Parametric proportional hazards models In: Modelling Survival Data in Medical Research.
     CRC press. pg 178-192
     """
-    # Converting input to NumPy arrays
-    delta = np.asarray(delta)
-    t = np.asarray(t)
+    # Converting input to expected formats
+    delta = prep_vector(delta, name='delta')
+    t = prep_vector(t, name='t', n_obs=delta.shape[0])
     distribution = distribution.lower()
 
     # Error checking for survival data formatting
@@ -246,13 +246,15 @@ def ee_piecewise_exp(theta, X, t, delta, cut_points, weights=None):
 
     Holford TR. (1980). The analysis of rates and of survivorship using log-linear models. *Biometrics*, 36(2), 299-305
     """
-    X = np.asarray(X)                                 # Convert to NumPy array
-    dim_x = X.shape[1]                                # Number of covariates in the baseline design matrix
-    t = np.asarray(t)[:, None]                        # Convert to NumPy array and shape for matrix algebra
-    delta = np.asarray(delta)[:, None]                # Convert to NumPy array and shape for matrix algebra
-    t_intervals = np.asarray(sorted(cut_points))      # Convert to Numpy array
-    beta_x = theta[:dim_x]                            # Coefficients for X design matrix
-    beta_s = np.asarray(theta[dim_x:])                # Coefficients for piecewise time design matrix
+    delta = prep_vector(delta, name='delta')            # Convert to NumPy array
+    t = prep_vector(t, name='t', n_obs=delta.shape[0])  # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=delta.shape[0])  # Convert to NumPy array
+    dim_x = X.shape[1]                                  # Number of covariates in the baseline design matrix
+    t = t[:, None]                                      # Convert shape for matrix algebra
+    delta = delta[:, None]                              # Convert shape for matrix algebra
+    t_intervals = np.asarray(sorted(cut_points))        # Convert to Numpy array
+    beta_x = theta[:dim_x]                              # Coefficients for X design matrix
+    beta_s = np.asarray(theta[dim_x:])                  # Coefficients for piecewise time design matrix
 
     # Error checking
     if np.max(t) > np.max(t_intervals):
@@ -260,7 +262,8 @@ def ee_piecewise_exp(theta, X, t, delta, cut_points, weights=None):
                          "`t` but the input values do not correspond to this convention.")
 
     # Setting up weights argument for later use
-    weights = generate_weights(weights, n_obs=t.shape[0])       # Pre-processing weight argument
+    weights = generate_weights(weights, n_obs=t.shape[0],       # Pre-processing weight argument
+                               allow_matrix=True)               # ... and allow for time-varying weights
 
     # Creating time and risk set matrices
     lag_interval = np.asarray([0., ] + list(t_intervals[:-1]))  # Lagging the time-split by one unit and initial as zero
@@ -448,9 +451,11 @@ def ee_aft(theta, X, t, delta, distribution, weights=None):
     Collett D. (2015). Accelerated failure time and other parametric models. In: Modelling Survival Data in Medical
     Research. CRC press. pg 236-250
     """
-    X = np.asarray(X)                          # Convert to NumPy array
-    t = np.asarray(t)[:, None]                 # Convert to NumPy array and ensure correct shape for matrix algebra
-    delta = np.asarray(delta)[:, None]         # Convert to NumPy array and ensure correct shape for matrix algebra
+    delta = prep_vector(delta, name='delta')            # Convert to NumPy array
+    t = prep_vector(t, name='t', n_obs=delta.shape[0])  # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=delta.shape[0])  # Convert to NumPy array
+    t = t[:, None]                                      # Convert to correct shape for matrix algebra
+    delta = delta[:, None]                              # Convert to correct shape for matrix algebra
     beta_dim = X.shape[1]
 
     # Error checking for survival data formatting
@@ -673,12 +678,12 @@ def ee_plogit(theta, X, t, delta, S=None, unique_times=None, weights=None):
     Implementation. *Epidemiology*, In-Press.
     """
     # Pre-processing input data
-    t = np.asarray(t)                      # Convert to NumPy array
-    delta = np.asarray(delta)              # Convert to NumPy array
-    X = np.asarray(X)                      # Convert to NumPy array
-    xp = X.shape[1]                        # Get shape of X array to divide parameter vector
-    beta_x = theta[:xp]                    # Beta parameters for X design matrix
-    beta_s = np.asarray(theta[xp:])        # Beta parameters for S design matrix
+    delta = prep_vector(delta, name='delta')            # Convert to NumPy array
+    t = prep_vector(t, name='t', n_obs=delta.shape[0])  # Convert to NumPy array
+    X = prep_matrix(X, name='X', n_obs=delta.shape[0])  # Convert to NumPy array
+    xp = X.shape[1]                                     # Get shape of X array to divide parameter vector
+    beta_x = theta[:xp]                                 # Beta parameters for X design matrix
+    beta_s = np.asarray(theta[xp:])                     # Beta parameters for S design matrix
 
     # Processing design matrix for time
     if S is None:                                                 # Built disjoint matrix when none is provided
@@ -691,7 +696,7 @@ def ee_plogit(theta, X, t, delta, S=None, unique_times=None, weights=None):
         time_design_matrix = np.identity(n=len(unique_times))     # ... create disjoint indicator design matrix
         time_design_matrix[:, 0] = 1                              # ... set first column to be the intercept
     else:                                                         # Otherwise use input design matrix from user
-        time_design_matrix = np.asarray(S)                        # ... convert to NumPy array
+        time_design_matrix = prep_matrix(S, name='S')             # ... convert to NumPy array
         unique_times = np.asarray(range(1, int(np.max(t))+1, 1))  # ... unique time points in data
         n_time_steps = len(unique_times)                          # ... number of unique time points
         if n_time_steps != time_design_matrix.shape[0]:           # ... check dimension of input design matrix
@@ -713,11 +718,11 @@ def ee_plogit(theta, X, t, delta, S=None, unique_times=None, weights=None):
     residual_matrix = (y_obs - y_pred) * in_risk_set                 # Computing residuals at time intervals matrix
 
     # Incorporating specified weights
-    weights = generate_weights(weights, n_obs=t.shape[0])            # Pre-processing weight argument
+    weights = generate_weights(weights, n_obs=t.shape[0],            # Pre-processing weight argument
+                               allow_matrix=True)                    # ... and allow for time-varying weights
     if weights.ndim == 2:
         if weights.shape[1] != n_time_steps or weights.shape[0] != t.shape[0]:
-            raise ValueError("If a 2D weight matrix is provided, it must (1) have the same number of rows as "
-                             "observations, and (2) match the number of time points. A total of "
+            raise ValueError("If a 2D weight matrix is provided, it must match the number of time points. A total of "
                              + str(t.shape[0]) + " observations were provided with "
                              + str(n_time_steps) + " time intervals, but the weight "
                              "matrix was " + str(weights.shape))
@@ -866,9 +871,10 @@ def ee_rmst(theta, times, survival, t, method='left'):
     Royston P, & Parmar MK. (2013). Restricted mean survival time: an alternative to the hazard ratio for the design
     and analysis of randomized trials with a time-to-event outcome. *BMC Medical Research Methodology*, 13(1), 152.
     """
-    n = np.asarray(t).shape[0]
-    times = np.asarray(times)
-    survival = np.asarray(survival)
+    t = prep_vector(t, name='t')
+    n = t.shape[0]
+    times = prep_vector(times, name='times')
+    survival = prep_vector(survival, name='survival')
 
     # Error checking that inputs are as expected for survival setting
     if times[0] != 0:

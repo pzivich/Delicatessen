@@ -1737,6 +1737,7 @@ class TestEstimatingEquationsGLM:
         d['X'] = [1, -1, 0, 1, 2, 1, -2, -1, 0, 3, -3, 1, 1, -1, -1, -2, 2, 0, -1, 0]
         d['Z'] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
         d['Y'] = [0, 0, 0, 0, 0, 15, 15, 25, 25, 45, 0, 0, 0, 0, 15, 15, 15, 25, 25, 35]
+        d['w'] = [1, 1, 1, 1, 2, 1, 1, 1, 3, 2, 1, 1, 1, 1, 1, 1, 2, 3, 1, 1]
         d['I'] = 1
         return d
 
@@ -1760,7 +1761,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[0., 0., 0.])
         mestr.estimate(solver='lm')
 
-        fam = sm.families.Gaussian(sm.families.links.identity())
+        fam = sm.families.Gaussian(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -1796,6 +1797,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_poisson_identity(self, data_cp):
         d = data_cp
 
@@ -1806,7 +1808,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[1., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Poisson(sm.families.links.identity())
+        fam = sm.families.Poisson(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -1842,6 +1844,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_poisson_sqrt(self, data_cp):
         d = data_cp
 
@@ -1888,6 +1891,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_binomial_log(self, data_b):
         d = data_b
 
@@ -1911,6 +1915,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(glm.cov_params()),
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_binomial_identity(self, data_b):
         d = data_b
 
@@ -1921,7 +1926,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[.2, 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Binomial(sm.families.links.identity())
+        fam = sm.families.Binomial(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -1990,7 +1995,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[0., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.Binomial(sm.families.links.cloglog())
+        fam = sm.families.Binomial(sm.families.links.CLogLog())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2090,6 +2095,7 @@ class TestEstimatingEquationsGLM:
                             alpha_param,
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_gamma_identity(self, data_g):
         d = data_g
 
@@ -2101,7 +2107,7 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Log-Gamma with statsmodels (only includes scale parameters)
-        fam = sm.families.Gamma(sm.families.links.identity())
+        fam = sm.families.Gamma(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2130,6 +2136,7 @@ class TestEstimatingEquationsGLM:
                             alpha_param,
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_gamma_inverse(self, data_g):
         d = data_g
 
@@ -2141,7 +2148,7 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Log-Gamma with statsmodels (only includes scale parameters)
-        fam = sm.families.Gamma(sm.families.links.inverse_power())
+        fam = sm.families.Gamma(sm.families.links.InversePower())
         glm = sm.GLM(d['Y'], d[['I', 'X']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
@@ -2200,6 +2207,7 @@ class TestEstimatingEquationsGLM:
                             uestr.theta,
                             atol=1e-6)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_invnormal_identity(self, data_cp):
         d = data_cp
 
@@ -2210,7 +2218,7 @@ class TestEstimatingEquationsGLM:
         mestr = MEstimator(psi, init=[2., 0., 0.])
         mestr.estimate(solver='lm', maxiter=5000)
 
-        fam = sm.families.InverseGaussian(sm.families.links.identity())
+        fam = sm.families.InverseGaussian(sm.families.links.Identity())
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1")
 
         # Checking mean estimate
@@ -2462,6 +2470,7 @@ class TestEstimatingEquationsGLM:
                             np.asarray(cov_mat[2, -1]),
                             atol=1e-4)
 
+    @pytest.mark.filterwarnings("ignore::statsmodels.tools.sm_exceptions.DomainWarning")
     def test_glm_nb_identity(self, data_cpp):
         d = data_cpp
 
@@ -2474,12 +2483,37 @@ class TestEstimatingEquationsGLM:
         mestr.estimate(solver='lm', maxiter=5000)
 
         # Negative Binomial using statsmodels
-        fam = sm.families.NegativeBinomial(sm.families.links.identity(), alpha=np.exp(mestr.theta[-1]))
+        fam = sm.families.NegativeBinomial(sm.families.links.Identity(), alpha=np.exp(mestr.theta[-1]))
         glm = sm.GLM(d['Y'], d[['I', 'X', 'Z']], family=fam).fit(cov_type="HC1", tol=1e-12)
 
         # Checking mean estimate
         npt.assert_allclose(mestr.theta[:3],
                             np.asarray(glm.params),
+                            atol=1e-5)
+
+        # Checking variance estimates
+        # Can't check variances since statsmodels NB ignores the uncertainty in alpha
+
+    def test_glm_nb_weighted(self, data_cpp):
+        d = data_cpp
+
+        # M-estimation negative binomial
+        def psi(theta):
+            return ee_glm(theta, X=d[['I', 'X', 'Z']], y=d['Y'],
+                          distribution='nb', link='log', weights=d['w'])
+
+        estr = MEstimator(psi, init=[0., 0., -2., 1.])
+        estr.estimate(solver='lm', maxiter=5000)
+
+        glm = sm.NegativeBinomial(np.repeat(d['Y'], d['w']), np.repeat(d[['I', 'X', 'Z']], d['w'], axis=0),
+                                  loglike_method='nb2').fit(disp=0, method='newton', tolerance=1e-11)
+
+        # Checking mean estimate
+        npt.assert_allclose(estr.theta[:3],
+                            np.asarray(glm.params)[:3],
+                            atol=1e-5)
+        npt.assert_allclose(np.exp(estr.theta[-1]),
+                            np.asarray(glm.params)[-1],
                             atol=1e-5)
 
         # Checking variance estimates

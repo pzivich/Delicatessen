@@ -75,6 +75,7 @@ Epidemiology & Causal Inference
   Cole-AJE-2023
   Richardson-AJE-2023
   DingCausalBook
+  Zhou-PSWeight-2022
 
 
 Econometrics & Social Science

@@ -10,7 +10,7 @@ from delicatessen.utilities import (logit, inverse_logit, identity,
                                     robust_loss_functions,
                                     additive_design_matrix,
                                     digamma, polygamma, standard_normal_cdf, standard_normal_pdf)
-from delicatessen.estimating_equations.processing import generate_weights
+from delicatessen.estimating_equations.processing import prep_vector, prep_matrix, generate_weights
 
 #################################################################
 # Basic Regression Estimating Equations
@@ -203,7 +203,7 @@ def ee_glm(theta, X, y, distribution, link, hyperparameter=None, weights=None, o
 
     Examples
     --------
-    Construction of a estimating equation(s) with ``ee_glm`` should be done similar to the following
+    Construction of an estimating equation(s) with ``ee_glm`` should be done similar to the following
 
     >>> import numpy as np
     >>> import pandas as pd
@@ -339,7 +339,7 @@ def ee_glm(theta, X, y, distribution, link, hyperparameter=None, weights=None, o
         p2 = alpha ** -2 * polygamma(0, 1 / alpha)                                       # ... simpler pieces
         p3 = y / (alpha ** 2 * pred_y + alpha)
         p4 = - (alpha*pred_y / (alpha*pred_y + 1) + np.log(1 / (alpha*pred_y + 1))) / alpha**2
-        ee_alpha = (p1 + p2 + p3 + p4).T
+        ee_alpha = w*(p1 + p2 + p3 + p4).T
         return np.vstack([ee_beta, ee_alpha])                                            # ... return stacked EE
     else:                                                                                # All other models
         return ee_beta                                                                   # ... only beta EE
@@ -444,7 +444,7 @@ def ee_mlogit(theta, X, y, weights=None, offset=None):
     Kwak C & Clayton-Matthews A. (2002). Multinomial logistic regression. *Nursing Research*, 51(6), 404-410.
     """
     # Preparation of input shapes and object types
-    X, y, theta, offset = _prep_inputs_(X=X, y=y, theta=theta, penalty=None, offset=offset, reshape_y=False)
+    X, y, theta, offset = _prep_inputs_(X=X, y=y, theta=theta, penalty=None, offset=offset, y_shape='matrix')
     w = generate_weights(weights=weights, n_obs=X.shape[0])          # Compute the corresponding weight vector
 
     # Setting up parameters for later use
@@ -580,7 +580,7 @@ def ee_beta_regression(theta, X, y, weights=None, offset=None):
     *Journal of Applied Statistics*, 31(7), 799-815.
     """
     # Preparation of input shapes and object types
-    X, y, theta, offset = _prep_inputs_(X=X, y=y, theta=theta, penalty=None, offset=offset, reshape_y=False)
+    X, y, theta, offset = _prep_inputs_(X=X, y=y, theta=theta, penalty=None, offset=offset, y_shape='vector')
     w = generate_weights(weights=weights, n_obs=X.shape[0])            # Compute the corresponding weight vector
     beta = theta[:-1]                                                  # Pull out the regression model coefficients
     phi = np.exp(theta[-1])                                            # Exponentiate dispersal parameter
@@ -2293,7 +2293,7 @@ def ee_meta_regression(theta, point_est, var_est, X=None):
 #################################################################
 # Utility functions for regression equations
 
-def _prep_inputs_(X, y, theta, penalty=None, center=None, offset=None, reshape_y=True):
+def _prep_inputs_(X, y, theta, penalty=None, center=None, offset=None, y_shape='column'):
     """Internal use function to simplify variable transformations for regression. This function is used on the inputs
     to ensure they are the proper shapes
 
@@ -2305,35 +2305,40 @@ def _prep_inputs_(X, y, theta, penalty=None, center=None, offset=None, reshape_y
         Independent variable
     theta : ndarray
         Input parameters
-    penalty : ndarray, None, optional
+    penalty : ndarray, list, vector, None, optional
         Input penalty term(s)
-    reshape_y : bool, optional
-        Whether to reshape the y array. All regression functions, besides multinomial logit, expect the reshaped
-        array. Therefore, default is True, with only ``ee_mlogit`` modifying this parameter.
+    y_shape : str, optional
+        Whether to reshape the y array. All regression functions, besides multinomial logit and beta regression,
+        expect a reshaped array.
 
     Returns
     -------
     transformed parameters
     """
-    X = np.asarray(X)                       # Convert to NumPy array
-    if reshape_y:                           # Convert to NumPy array
-        y = np.asarray(y)[:, None]          # ... ensure correct shape for matrix algebra
-    else:                                   # ... otherwise
-        y = np.asarray(y)                   # ... keep original shape
-    beta = np.asarray(theta)[:, None]       # Convert to NumPy array and ensure correct shape for matrix algebra
+    if y_shape == 'column':                           # Most regression models expect column array
+        y = prep_vector(y, name='y')[:, None]
+    elif y_shape == 'vector':                         # Beta regression expects a vector for later calculations
+        y = prep_vector(y, name='y')
+    elif y_shape == 'matrix':                         # Multinomial-logit expects a matrix for Y
+        y = prep_matrix(y, name='y')
+    else:
+        raise ValueError("The y_shape option " + str(y_shape) + " is not supported.")
+    X = prep_matrix(X, name='X', n_obs=y.shape[0])    # Convert to NumPy array
+    beta = prep_vector(theta, name='theta')[:, None]  # Convert to array and ensure correct shape for matrix algebra
 
     # Logic to determine the offset variable if requested
-    if offset is None:                           # When offset is None
-        offset = 0                               # ... modify by adding a zero (i.e., no mod)
-    else:                                        # Otherwise
-        offset = np.asarray(offset)[:, None]     # ... ensure that a NumPy array is passed forward
+    if offset is None:                               # When offset is None
+        offset = 0                                   # ... modify by adding a zero (i.e., no mod)
+    else:                                            # Otherwise
+        offset = prep_vector(offset, name='offset')  # ... pass forward a NumPy array
+        offset = offset[:, None]                     # ... ensure shape is correct
 
     # What to return if penalty is or is not given
-    if penalty is None:                     # Return the transformed objects
+    if penalty is None:                              # Return the transformed objects
         return X, y, beta, offset
-    else:                                   # Convert penalty term then return all
-        penalty = np.asarray(penalty)       # Convert to NumPy array
-        center = np.asarray(center)         # Convert to NumPy array
+    else:                                            # Convert penalty term then return all
+        penalty = np.asarray(penalty)                # Convert to NumPy array
+        center = np.asarray(center)                  # Convert to NumPy array
         return X, y, beta, penalty, center, offset
 
 
@@ -2491,7 +2496,7 @@ def _bridge_penalty_(theta, gamma, penalty, n_obs, center):
     penalty : int, float, ndarray, list, vector
         Penalty term to apply to all coefficients (if only a integer or float is provided) or the corresponding
         coefficient (if a list or vector of integers or floats is provided). Note that the penalty term should either
-        consists of a single value or b values (to match the length of ``theta``).
+        consist of a single value or b values (to match the length of ``theta``).
     n_obs : int
         Number of observations. Used to rescale the penalty terms
     center : ndarray, list, vector

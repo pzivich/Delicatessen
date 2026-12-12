@@ -9,8 +9,8 @@ from scipy.stats import norm
 from scipy.stats import t as tdist
 from scipy.optimize import OptimizeWarning
 
-from delicatessen.errors import check_alpha_level, check_variance_is_not_none
-from delicatessen.sandwich import (compute_bread, compute_meat, build_sandwich,
+from delicatessen.errors import check_alpha_level, check_variance_is_not_none, check_psi_format
+from delicatessen.sandwich import (compute_bread, compute_meat, _invert_bread_, build_sandwich,
                                    finite_sample_correction,
                                    compute_confidence_bands)
 
@@ -25,6 +25,9 @@ class _GeneralEstimator:
             self._subset_ = subset                     # ... when None, set as None
         else:                                          # Otherwise
             self._subset_ = sorted(subset)             # ... ensure it is sorted
+
+        # Error checking for format of stacked equations
+        check_psi_format(stacked_equations=stacked_equations)
 
         # Small sample correction details
         self._small_sample_correction_ = finite_correction
@@ -48,7 +51,7 @@ class _GeneralEstimator:
         self._dx_ = ''            # Derivative approximation error
         self._pinv_ = ''          # Pseudo-inverse
         self._over_identified_ = None
-        self._theta_buffer_ = np.asarray(self.init, dtype=float)
+        self._theta_buffer_ = np.array(self.init, dtype=float)
 
     def confidence_intervals(self, alpha=0.05):
         r"""Calculate two-sided Wald-type :math:`(1 - \alpha) \times` 100% confidence intervals using the point
@@ -109,7 +112,7 @@ class _GeneralEstimator:
         Parameters
         ----------
         null: int, float, ndarray, optional
-            Null or reference for the the corresponding P-values. Default is 0.
+            Null or reference for the corresponding P-values. Default is 0.
 
         Returns
         -------
@@ -228,10 +231,7 @@ class _GeneralEstimator:
             efunc_i = np.asarray([efunc_i, ])                # ... so can make 2D for dot product
 
         # Calculating inverse of bread matrix
-        if allow_pinv:                                       # Allowing the pseudo-inverse
-            bread_invert = np.linalg.pinv(self.bread)        # ... then call pinv
-        else:                                                # Only allowing the actual inverse
-            bread_invert = np.linalg.inv(self.bread)         # ... then call inv
+        bread_invert = _invert_bread_(bread=self.bread, allow_pinv=allow_pinv, weight_matrix=self.weight_matrix)
 
         # Calculating influence function
         ifunc_i = np.dot(bread_invert, efunc_i)
@@ -728,12 +728,12 @@ class MEstimator(_GeneralEstimator):
                                               )
 
         # Processing parameters after the root-finding procedure
-        if self._subset_ is None:                        # If NOT subset,
-            self.theta = slv_theta                       # ... then use the full output/solved theta
-        else:                                            # If subset,
-            self.theta = np.asarray(self.init)           # ... copy the initial values
-            for s, n in zip(self._subset_, slv_theta):   # ... then look over the subset and input theta
-                self.theta[s] = n                        # ... and update the subset to the output/solved theta
+        if self._subset_ is None:                          # If NOT subset,
+            self.theta = slv_theta                         # ... then use the full output/solved theta
+        else:                                              # If subset,
+            self.theta = np.array(self.init, dtype=float)  # ... copy the initial values
+            for s, n in zip(self._subset_, slv_theta):     # ... then look over the subset and input theta
+                self.theta[s] = n                          # ... and update the subset to the output/solved theta
 
         # STEP 2: calculating the sandwich variance
         # After solving for the parameters, we now can compute the empirical sandwich variance estimator. This is
@@ -789,9 +789,9 @@ class MEstimator(_GeneralEstimator):
                    v=theta)                            # ... with current iteration solver values
             full_theta = self._theta_buffer_           # ... update name convention to match no-subset
 
-        stacked_equations = np.asarray(self.stacked_equations(full_theta))  # Returning stacked equation
-        return self._eval_ee_(stacked_equations=stacked_equations,          # Passing to evaluating function
-                              subset=self._subset_)                         # ... with specified subset
+        stacked_equations = np.asarray(self.stacked_equations(theta=full_theta))  # Returning stacked equation
+        return self._eval_ee_(stacked_equations=stacked_equations,                # Passing to evaluating function
+                              subset=self._subset_)                               # ... with specified subset
 
     @staticmethod
     def _solve_coefficients_(stacked_equations, init, method, maxiter, tolerance):
@@ -889,9 +889,9 @@ class GMMEstimator(_GeneralEstimator):
 
     Note
     ----
-    For over-identified settings, ``GMMEstimator`` uses an two-step iterative procedure, where :math:`\theta` is
-    estimated, then the meat matrix is computed. The meat matrix replaces the identity matrix as :math:`\text{Q}`. Then
-    the optimization process is repeated.
+    For over-identified settings, ``GMMEstimator`` uses a two-step iterative procedure, where :math:`\theta` is
+    estimated, then the meat matrix is computed. The inverse of the meat matrix replaces the identity matrix as
+    :math:`\text{Q}`. Then the optimization process is repeated.
 
 
     For variance estimation, sandwich variance estimator is used. The asymptotic sandwich variance estimator consists of
@@ -967,7 +967,7 @@ class GMMEstimator(_GeneralEstimator):
         Meat matrix for the parameter vector
     weight_matrix : ndarray
         Weight matrix, :math:`\text{Q}` used. For just-identified problems, the weight matrix is simply the identity
-        matrix, otherwise the weight matrix is updated to the meat matrix from the prior iteration.
+        matrix, otherwise the weight matrix is updated to the inverse of the meat matrix from the prior iteration.
 
     Examples
     --------
@@ -1131,7 +1131,7 @@ class GMMEstimator(_GeneralEstimator):
         self.weight_matrix = np.identity(n=n_params)
 
         # Updating theta to init values for minimization call (since needed in _gmmestimation_answer_)
-        self.theta = self.init
+        self.theta = np.array(self.init, dtype=float)
 
         # STEP 1: solving the GMM-estimator stacked equations
         # To allow for optimization of only a subset of parameters in the estimating equation (in theory meant to
@@ -1198,7 +1198,8 @@ class GMMEstimator(_GeneralEstimator):
         # STEP 2.3: assembling the sandwich (variance)
         self.asymptotic_variance = build_sandwich(bread=self.bread,
                                                   meat=self.meat,
-                                                  allow_pinv=allow_pinv)
+                                                  allow_pinv=allow_pinv,
+                                                  weight_matrix=self.weight_matrix)
         if self.asymptotic_variance is None:
             self.variance = self.asymptotic_variance
         else:
@@ -1230,10 +1231,10 @@ class GMMEstimator(_GeneralEstimator):
             full_theta = self._theta_buffer_           # ... update name convention to match no-subset
 
         # Evaluating estimating functions
-        stacked_equations = np.asarray(self.stacked_equations(full_theta))  # Returning stacked equation
-        est_eqtns = self._eval_ee_(stacked_equations=stacked_equations,     # Passing to evaluating function
-                                   subset=None)                             # ... with specified subset
-        est_eqtns = est_eqtns / self.n_obs                                  # Scaling EE by n (helpful for minimizer)
+        stacked_equations = np.asarray(self.stacked_equations(theta=full_theta))  # Returning stacked equation
+        est_eqtns = self._eval_ee_(stacked_equations=stacked_equations,           # Passing to evaluating function
+                                   subset=None)                                   # ... with specified subset
+        est_eqtns = est_eqtns / self.n_obs                                        # Scaling EE by n (for minimizer)
 
         # Evaluating GMM estimator at given theta
         return np.dot(np.dot(est_eqtns, self.weight_matrix), est_eqtns)
@@ -1269,12 +1270,12 @@ class GMMEstimator(_GeneralEstimator):
                                               tolerance=tolerance)
 
         # Processing parameters after the minimization procedure
-        if self._subset_ is None:                        # If NOT subset,
-            self.theta = slv_theta                       # ... then use the full output/solved theta
-        else:                                            # If subset,
-            self.theta = np.asarray(self.theta)          # ... copy the initial values
-            for s, n in zip(self._subset_, slv_theta):   # ... then look over the subset and input theta
-                self.theta[s] = n                        # ... and update the subset to the output/solved theta
+        if self._subset_ is None:                           # If NOT subset,
+            self.theta = slv_theta                          # ... then use the full output/solved theta
+        else:                                               # If subset,
+            self.theta = np.array(self.theta, dtype=float)  # ... copy the initial values
+            for s, n in zip(self._subset_, slv_theta):      # ... then look over the subset and input theta
+                self.theta[s] = n                           # ... and update the subset to the output/solved theta
 
     def _get_q_matrix_(self, allow_pinv):
         """Internal function to compute the weight matrix Q for over-identified problems
