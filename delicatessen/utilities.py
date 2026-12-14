@@ -644,9 +644,9 @@ def survival_predictions(times, theta, covariance, distribution, measure='surviv
         Either a single time point or a vector of time points to generate predicted measures at. This argument
         determines the shape of the output.
     theta : ndarray
-        Estimated coefficients from ``MEstimator.theta`` with ``ee_survival``.
+        Estimated coefficients from ``MEstimator.theta`` with ``ee_survival_model``.
     covariance : ndarray
-        Estimated covariance matrix from ``MEstimator.variance`` with ``ee_survival``.
+        Estimated covariance matrix from ``MEstimator.variance`` with ``ee_survival_model``.
     distribution : str
         Distribution of the AFT model, which should match the distribution specified in ``ee_survival_model``. See
         ``ee_survival_model`` for available options.
@@ -717,7 +717,7 @@ def survival_predictions(times, theta, covariance, distribution, measure='surviv
     >>> plt.ylabel("Risk")
     >>> plt.show()
 
-    Here, the ``fill_between` displays the point-wise 95% confidence intervals.
+    Here, the ``fill_between`` displays the point-wise 95% confidence intervals.
     """
     def predict_metric(times, theta, distribution):
         # Function to handle prediction process
@@ -804,8 +804,8 @@ def aft_predictions_individual(X, times, theta, distribution, measure='survival'
          - :math:`\exp(x)`
        * - Log-Logistic
          - ``log-logistic``
-         - :math:`(1 - \exp(x))^{-1}`
-         - :math:`(1 - \exp(-x))^{-1}`
+         - :math:`(1 + \exp(x))^{-1}`
+         - :math:`(1 + \exp(-x))^{-1}`
        * - Log-Normal
          - ``log-normal``
          - :math:`1 - \Phi(x)`
@@ -966,8 +966,8 @@ def aft_predictions_function(X, times, theta, covariance, distribution, measure=
          - :math:`\exp(x)`
        * - Log-Logistic
          - ``log-logistic``
-         - :math:`(1 - \exp(x))^{-1}`
-         - :math:`(1 - \exp(-x))^{-1}`
+         - :math:`(1 + \exp(x))^{-1}`
+         - :math:`(1 + \exp(-x))^{-1}`
        * - Log-Normal
          - ``log-normal``
          - :math:`1 - \Phi(x)`
@@ -975,10 +975,9 @@ def aft_predictions_function(X, times, theta, covariance, distribution, measure=
 
     Note that one only needs to ensure that ``distribution`` is set to the same argument as the one used in ``ee_aft``
 
-    From these values, the specified measure is computed (see ``convert_survival_measures`` for details). The
-    variance for the chosen measure is then computed using the Delta Method with automatic differentiation via the
-    ``delta_method`` function. Corresponding :math:`1-\alpha`% Wald-type point-wise confidence intervals are then
-    computed using this variance
+    From these values, the specified measure is computed. The variance for the chosen measure is then computed using
+    the Delta Method with automatic differentiation via the ``delta_method`` function. Corresponding
+    :math:`1-\alpha` % Wald-type point-wise confidence intervals are then computed using this variance
 
     Parameters
     ----------
@@ -1114,7 +1113,7 @@ def aft_predictions_function(X, times, theta, covariance, distribution, measure=
 
 def plogit_predict(theta, t, delta, X, S=None, times_to_predict=None, measure='survival', unique_times=None):
     r"""Compute predicted survival analysis measures from a pooled logistic regression model for given a design matrix
-    and times. This function is meant to be used with ``ee_pooled_logistic`` to generate predicted survival (or other
+    and times. This function is meant to be used with ``ee_plogit`` to generate predicted survival (or other
     measures) at designated time points.
 
     Given a specified covariate and time design matrix, the coefficients from a pooled logistic regression model are
@@ -1124,26 +1123,26 @@ def plogit_predict(theta, t, delta, X, S=None, times_to_predict=None, measure='s
     Note
     ----
     Specifications of ```theta``, ``t``, ``delta``, ``S``, and ``unique_times`` should match those provided to
-    ``ee_pooled_logistic``.
+    ``ee_plogit``.
 
 
     Parameters
     ----------
     theta : ndarray, list, vector
         Estimated parameter vector for the pooled logistic model. Composed of the parameters for the baseline
-        covariates and the time coefficients. These should be the values optimized by ``ee_pooled_logistic``.
+        covariates and the time coefficients. These should be the values optimized by ``ee_plogit``.
     t : ndarray, list, vector
-        1-dimensional vector of `n` observed times. This should be the same values provided to ``ee_pooled_logistic``.
+        1-dimensional vector of `n` observed times. This should be the same values provided to ``ee_plogit``.
     delta : ndarray, list, vector
         1-dimensional vector of `n` event indicators, where 1 indicates an event and 0 indicates right censoring.
-         This should be the same values provided to ``ee_pooled_logistic``.
+         This should be the same values provided to ``ee_plogit``.
     X : ndarray, list, vector
         2-dimensional vector of `n` observed values for `b` variables. Covariate values can be modified from those given
-        to ``ee_pooled_logistic``, as is done with g-computation estimators.
+        to ``ee_plogit``, as is done with g-computation estimators.
     S : ndarray, list, vector, None, optional
         Optional argument for parametric function form specifications for time. Default is ``None``, which uses disjoint
         indicators to model time. Expected to have ``np.max(t)`` rows. This should match the specification provided
-        to ``ee_pooled_logistic``.
+        to ``ee_plogit``.
     times_to_predict : int, float, ndarray, list, vector, None, optional
         Time(s) to generate predicted values for. Specified times must be :math:`[0, \tau]`. Default is ``None``, which
         generates predicted values at each unique event time (if ``S=None``) or at each unit-time interval (``S!=None``)
@@ -1154,7 +1153,7 @@ def plogit_predict(theta, t, delta, X, S=None, times_to_predict=None, measure='s
     unique_times : None, ndarray, list, vector, optional
         Optional argument to compute the disjoint indicators for only a subset of terms. This argument is intended for
         use with disjoint indicators for time that are stratified by some external variable. This argument is ignored
-        when ``S`` is not ``None``. This should match the specification provided to ``ee_pooled_logistic``.
+        when ``S`` is not ``None``. This should match the specification provided to ``ee_plogit``.
 
     Returns
     -------
