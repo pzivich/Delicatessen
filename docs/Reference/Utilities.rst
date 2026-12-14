@@ -68,5 +68,9 @@ Variance Estimators
 .. autosummary::
    :toctree: generated/
 
+   compute_bread
+   compute_meat
    compute_sandwich
    delta_method
+   compute_critical_value_bands
+   compute_confidence_bands
