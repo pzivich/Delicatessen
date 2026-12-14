@@ -17,10 +17,11 @@ Center initial values
 Optimization will be improved when the starting values (those provided in ``init``) are 'close' to the :math:`\theta`
 values. However, we don't know what those values may be. Since the optimization procedure needs to look for the best
 values, it is best to start it in the 'middle' of the possible space. If initial values are placed outside of the
-bounds of a particular :math:`\theta`, this can break the optimization procedure. Returning to the proportion,
-providing a starting value of -10 may cause trouble, since proportions are actually bound to :math:`[0,1]`.
-For many regression problems, starting values of 0 are likely to be preferred in absence of additional information
-about a problem.
+bounds of a particular :math:`\theta`, this can break the optimization procedure.
+
+Consider estimating a proportion. Providing a starting value of -10 may cause trouble, since proportions are actually
+bound to :math:`[0,1]`. For many regression problems, starting values of 0 are likely to be preferred in absence of
+additional information about a problem.
 
 To summarize: make sure your initial values are (1) reasonable, and (2) within the bounds of the possible values
 of :math:`\theta`, and (3) close to the actual estimate (if known or can be approximately known).
@@ -47,8 +48,8 @@ parameters.
 Increase iterations
 --------------------
 
-If neither of those works, increasing the number of iterations is a good next place to start. The default is ``5000``
-but can easily be increased via the ``maxiter`` optional argument in the ``estimate()`` function.
+Increasing the number of iterations is often a good next place to start when results do not converge. The default is
+``5000`` but can easily be increased via the ``maxiter`` optional argument in the ``estimate()`` function.
 
 Different optimization
 ----------------------
@@ -62,9 +63,6 @@ Non-smooth equations
 --------------------
 As mentioned elsewhere, non-smooth estimating equations (e.g., percentiles, positive mean deviation, etc.) can be
 difficult to optimize. In general, it is best to avoid using ``delicatessen`` with non-smooth estimating equations.
-
-If one must use ``delicatessen`` with non-smooth estimating equations, some tricks we have found helpful are to:
-increasing the tolerance (to the same order as :math:`n`) or modify the optimization algorithm.
 
 A warning
 -------------------

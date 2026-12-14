@@ -29,9 +29,9 @@ The Generalized Method of Moments (GMM) estimator is instead defined as the solu
 
 .. math::
 
-    \text{argmin}_{\theta} \left[ \sum_{i=1}^n \psi(O_i, \hat{\theta}) \right]
+    \text{argmin}_{\theta} \left[ \sum_{i=1}^n \psi(O_i, \theta) \right]^T
         \text{Q}
-        \left[ \sum_{i=1}^n \psi(O_i, \hat{\theta}) \right]
+        \left[ \sum_{i=1}^n \psi(O_i, \theta) \right]
 
 
 where :math:`\text{Q}` is a weight matrix. In general, the weight matrix begins as the identity matrix as implemented
@@ -53,7 +53,7 @@ variance for :math:`\theta`:
 
 .. math::
 
-    V_n(O,\hat{\theta}) = B_n(O,\hat{\theta})^{-1} F_n(O,\hat{\theta}) \left(B_n(O,\hat{\theta})^{-1}\right)^T
+    V_n(O,\hat{\theta}) = B_n(O,\hat{\theta})^{-1} M_n(O,\hat{\theta}) \left(B_n(O,\hat{\theta})^{-1}\right)^T
 
 where the 'bread' is
 
@@ -71,8 +71,8 @@ The sandwich variance requires finding the derivative of the estimating function
 can get the computer to complete all these calculations for us. For the derivative, ``delicatessen`` offers two
 options: numerical approximation or forward-mode automatic differentiation.
 
-After computing the derivatives, the filling is computed via a dot product. The bread is then inverted using NumPy.
-If the pseudo-inverse is allowed, the Moore-Penrose inverse is used. Finally, the bread and filling matrices are
+After computing the derivatives, the meat matrix is computed via a dot product. The bread matrix is then inverted using
+NumPy. If the pseudo-inverse is allowed, the Moore-Penrose inverse is used. Finally, the bread and filling matrices are
 combined via dot products.
 
 Automatic Differentiation Caveats
@@ -98,8 +98,9 @@ Clustered Data
 
 For clustered data, the ``delicatessen.utilities.aggregate_efuncs`` function can be used to condense observations
 along a group or cluster ID variable. This operation does not modify the point estimates but does modify the variance
-estimate. Implicitly, the exact variance estimator used here assumes observations are independent within clusters.
-While this may not be the case, the sandwich variance estimator is robust to violations of this assumption.
+estimate. The independent working covariance matrix is used. Note that the sandwich variance estimator is robust to
+misspecification of the working covariance matrix, so this assumption is not problematic for valid statistical
+inference.
 
 Code and Issue Tracker
 -----------------------------

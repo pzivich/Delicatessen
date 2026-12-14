@@ -3,12 +3,12 @@
 Delicatessen
 =====================================
 
-``delicatessen`` is a one-stop shop for all your sandwich (variance) needs. This Python 3.8+ library supports
+``delicatessen`` is a one-stop shop for all your sandwich (variance) needs. This Python 3.10+ library supports
 simultaneous estimation of parameters expressed as estimating equations, which is a general statistical framework for
-estimating unknown parameters. This framework is also commonly referred tp as as M-estimation, Z-estimation, or
+estimating unknown parameters. This framework is also commonly referred to as M-estimation, Z-estimation, or
 Generalized Method of Moments.
 
-Here, we provide a brief overview of estimating equations. For a more detailed, please refer to
+Here, we provide a brief overview of estimating equations. For a more detailed introduction, please refer to
 `Ross et al. (2024) <https://pubmed.ncbi.nlm.nih.gov/38423105/>`_,
 `Stefanski & Boos (2002) <https://www.jstor.org/stable/3087324>`_,
 or `Boos & Stefanski (2013) <https://link.springer.com/book/10.1007/978-1-4614-4818-1>`_. Estimating equations were
@@ -39,13 +39,13 @@ where the 'bread' is
 
 While estimating equations are general in their setup, their practical application can be hindered by the corresponding
 derivative and matrix calculations. To circumvent these barriers, ``delicatessen`` automates the entire estimation
-procedure. One only needs to specify the data and the estimating functions and ``delicatesseen`` does the rest.
+procedure. One only needs to specify the data and the estimating functions and ``delicatessen`` does the rest.
 
-The following description is a high-level overview of how ``delicatessen`` operates. The user specifies as
+The following description is a high-level overview of how ``delicatessen`` operates. The user specifies a
 :math:`v \times n` array of estimating function(s). This array is provided to either the ``MEstimator`` class object
 or ``GMMEstimator`` class object. The difference between these objects is how the underlying parameters are estimated
 (``MEstimator`` uses root-finding algorithms, while ``GMMEstimator`` uses minimization algorithms). Regardless, either
-estimator class object solves for :math:`\hat{\theta}`. After solving for the estiamtes, the bread is computed (either
+estimator class object solves for :math:`\hat{\theta}`. After solving for the estimates, the bread is computed (either
 through numerical approximation or automatic differentiation) and the meat is calculated via the outer product. Finally,
 the empirical sandwich variance is computed. From this, one can compute confidence intervals, P-values, S-values,
 confidence bands, or other inferential summaries.
@@ -64,7 +64,7 @@ To install ``delicatessen``, use the following command in terminal or command pr
 
 The only two dependencies for ``delicatessen`` are: ``NumPy``, ``SciPy``.
 
-While ``pandas`` and ``matplotlib`` are not a dependencies, several examples throughout the documentation use these
+While ``pandas`` and ``matplotlib`` are not dependencies, several examples throughout the documentation use these
 packages. To replicate the tests in ``tests/`` you will need to also install ``pandas``, ``statsmodels``, ``lifelines``,
 ``scikit-learn`` and ``pytest`` (but these are not necessary for use of the package).
 
@@ -94,7 +94,7 @@ Contents:
   Optimization Advice <Optimization Advice.rst>
   Examples/index
   Reference/index
-  Create a GitHub Issue <https://github.com/pzivich/Deli/issues>
+  Create a GitHub Issue <https://github.com/pzivich/Delicatessen/issues>
 
 
 Code and Issue Tracker
