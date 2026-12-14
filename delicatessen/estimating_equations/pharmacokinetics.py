@@ -296,7 +296,7 @@ def ee_loglogistic(theta, dose, response, robust=None, k=None):
 
     Examples
     --------
-    Construction of a estimating equation(s) with ``ee_emax_sigmoid`` should be done similar to the following
+    Construction of an estimating equation(s) with ``ee_loglogistic`` should be done similar to the following
 
     >>> from delicatessen import MEstimator
     >>> from delicatessen.data import load_inderjit
@@ -314,7 +314,7 @@ def ee_loglogistic(theta, dose, response, robust=None, k=None):
     >>> def psi(theta):
     >>>     return ee_loglogistic(theta=theta, dose=dose_data, response=resp_data)
 
-    The sigmoid E-max model is harder to solve compared to other estimating equations. Namely, the root-finder is not
+    The log-logistic model is harder to solve compared to other estimating equations. Namely, the root-finder is not
     aware of implicit bounds on the parameters. To reduce non-convergence issues, we can give the root-finder good
     starting values.
 
@@ -343,7 +343,7 @@ def ee_loglogistic(theta, dose, response, robust=None, k=None):
     >>> estr.theta[2]    # ED50
     >>> estr.theta[3]    # steepness
 
-    One can also use ``ee_emax_sigmoid`` to estimate 3-parameter and 2-parameter log-logistic models. For these models,
+    One can also use ``ee_loglogistic`` to estimate 3-parameter and 2-parameter log-logistic models. For these models,
     a constant is added to the input array and only a subset of the output estimating equations are used. The following
     is an example of how to estimate a 3 parameter log-logistic model, which assumes that the lower limit of the
     response is zero (this makes sense in the context of this application).
@@ -367,7 +367,7 @@ def ee_loglogistic(theta, dose, response, robust=None, k=None):
     >>> estr.variance
     >>> estr.confidence_intervals()
 
-    Inspecting the parameter estimates (notice that the indices differ from the usual sigmoid E-max, since we dropped
+    Inspecting the parameter estimates (notice that the indices differ from the usual log-logistic, since we dropped
     the lower-limit estimating equation).
 
     >>> estr.theta[0]    # upper limit
