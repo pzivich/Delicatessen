@@ -767,7 +767,7 @@ def ee_ipw_proximal(theta, y, A, Z, W, X):
 
     Some generic data with an unobserved confounder and valid proxies
 
-    >>> n = 500
+    >>> n = 1000
     >>> d = pd.DataFrame()
     >>> d['X'] = np.random.normal(size=n)           # observed confounder
     >>> d['U'] = d['X'] + np.random.normal(size=n)  # unobserved confounder
@@ -809,7 +809,7 @@ def ee_ipw_proximal(theta, y, A, Z, W, X):
 
     Note: the proximal IPW estimator can behave poorly when overlap is weak between covariates. This poor performance
     often manifests as an extreme coefficient for ``A`` in the nuisance model (which will be the last coefficient,
-    ``estr.theta[-1]``). This issue then induces a large variance for the other parameters. 
+    ``estr.theta[-1]``). This issue then induces a large variance for the other parameters.
 
     References
     ----------
