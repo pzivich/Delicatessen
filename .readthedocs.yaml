@@ -22,6 +22,8 @@ sphinx:
 python:
    install:
    - requirements: docs/requirements.txt
+   - method: pip
+     path: .
 
 # Build PDF as well
 formats:
