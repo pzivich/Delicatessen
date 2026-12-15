@@ -74,3 +74,15 @@ Variance Estimators
    delta_method
    compute_critical_value_bands
    compute_confidence_bands
+
+
+Wax Paper
+---------------------------
+
+.. currentmodule:: delicatessen.wrapper
+
+.. autosummary::
+   :toctree: generated/
+
+   WaxPaperMEstimator
+   WaxPaperGMMEstimator
