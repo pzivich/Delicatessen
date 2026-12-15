@@ -92,6 +92,7 @@ Contents:
   Basics.rst
   Custom-EE
   Optimization Advice <Optimization Advice.rst>
+  Wrap-Utility
   Examples/index
   Reference/index
   Create a GitHub Issue <https://github.com/pzivich/Delicatessen/issues>
