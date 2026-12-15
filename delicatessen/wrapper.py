@@ -4,13 +4,48 @@ from delicatessen.estimation import MEstimator, GMMEstimator
 
 
 class WaxPaperMEstimator:
-    """Configuration template for higher-level interfaces based on MEstimator. This class is meant to provide a
+    r"""Configuration template for higher-level interfaces based on MEstimator. This class is meant to provide a
     template for designing tools that use `delicatessen.MEstimator` for estimation. The motivation is to provide a
     unified framework for how developers and users can change or adapt model estimation steps across different packages
     that rely on `delicatessen` for the actual estimation but want to provide a higher-level interfaces. This can also
     be used to design wrapper tools for certain estimators a research group might regularly apply.
 
-    # TODO add a table detailing all the options
+    The following is a table of each optional parameter that can be modified in the configuration class
+
+    .. list-table::
+       :widths: 25 50 25
+       :header-rows: 1
+
+       * - Keyword
+         - Description
+         - Default Value
+       * - ``solver``
+         - Method used for root-finding
+         - ``'lm'``
+       * - ``maxiter``
+         - Maximum number of iterations for the root-finding procedure
+         - ``5000``
+       * - ``tolerance``
+         - Error tolerance for the root-finding procedure
+         - ``1e-9``
+       * - ``deriv_method``
+         - Method used for compute the derivatives for the bread matrix
+         - ``'approx'``
+       * - ``dx``
+         - Approximation error for finite-difference derivatives
+         - ``'1e-9'``
+       * - ``allow_pinv``
+         - Whether to allow for the Moore-Penrose pseudo-inverse for matrices
+         - ``True``
+       * - ``alpha``
+         - Alpha value for confidence intervals or significance testing
+         - ``0.05``
+       * - ``null``
+         - Null or reference value for significance tests
+         - ``0.``
+
+    Additionally, the class comes with the ``estimator`` object, which stores the ``MEstimator`` object after the
+    ``_fit_estimator_`` function is called.
 
     Returns
     -------
@@ -102,7 +137,48 @@ class WaxPaperGMMEstimator:
     that rely on `delicatessen` for the actual estimation but want to provide a higher-level interfaces. This can also
     be used to design wrapper tools for certain estimators a research group might regularly apply.
 
-    # TODO add a table detailing all the options
+    The following is a table of each optional parameter that can be modified in the configuration class
+
+    .. list-table::
+       :widths: 25 50 25
+       :header-rows: 1
+
+       * - Keyword
+         - Description
+         - Default Value
+       * - ``overid_maxiter``
+         - Maximum number of iterations for over-identified settings
+         - ``10``
+       * - ``overid_tolerance``
+         - Error tolerance for the over-identified fitting procedure
+         - ``1e-9``
+       * - ``solver``
+         - Method used for minimization
+         - ``'bfgs'``
+       * - ``maxiter``
+         - Maximum number of iterations for the minimization procedure
+         - ``5000``
+       * - ``tolerance``
+         - Error tolerance for the minimization procedure
+         - ``1e-9``
+       * - ``deriv_method``
+         - Method used for compute the derivatives for the bread matrix
+         - ``'approx'``
+       * - ``dx``
+         - Approximation error for finite-difference derivatives
+         - ``'1e-9'``
+       * - ``allow_pinv``
+         - Whether to allow for the Moore-Penrose pseudo-inverse for matrices
+         - ``True``
+       * - ``alpha``
+         - Alpha value for confidence intervals or significance testing
+         - ``0.05``
+       * - ``null``
+         - Null or reference value for significance tests
+         - ``0.``
+
+    Additionally, the class comes with the ``estimator`` object, which stores the ``GMMEstimator`` object after the
+    ``_fit_estimator_`` function is called.
 
     Returns
     -------
@@ -194,7 +270,7 @@ class WaxPaperGMMEstimator:
 
 
 def _process_estimator_(estimator, null, alpha):
-    """Common hidden function to process an M-estimator or GMM-estimator
+    """Common hidden function to process an M-estimator or GMM-estimator into the corresponding results
 
     Returns
     -------
