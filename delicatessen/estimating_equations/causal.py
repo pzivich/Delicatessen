@@ -1655,21 +1655,38 @@ def ee_gestimation_snmm_iv(theta, y, Z, A, W, V, X=None, model='linear', model_i
 
 def ee_bounds_ace(theta, y, A):
     r"""Compute the nonparametric Fréchet probability bounds for the Average Causal Effect (ACE). Rather than point
-    identification, one can partially identify the ACE only under the assumptions of no measurement error and causal
-    consistency. The bounds for the average causal effect, :math:`\phi`, are
+    identification, one can partially identify the ACE for a binary outcome only under the assumptions of no
+    measurement error and causal consistency. The bounds for the average causal effect, :math:`\phi`, are
 
     .. math::
 
+        (\Pr(Y=1 \mid A=1) - 1) \pi_A - \Pr(Y \mid A=0) (1-\pi_A)
         \le \phi \le
+        \Pr(Y=1 \mid A=1) \pi_A + (\Pr(Y=1 \mid A=0 - 1) (1-\pi_A)
 
-    For estimating the boundary points, [...].
+    where :math:`\pi_A = \Pr(A=1)`.  For estimating this pair of boundary points, the following estimating functions
+    are used
+
+    .. math::
+
+        \begin{bmatrix}
+            A_i \times Y_i - \left( A_i + (1-A_i) \times Y_i \right) - \phi_{l} \\
+            \left( A_i \times Y_i + (1-A_i) \right) - (1-A_i) \times Y_i - \phi_{u}
+        \end{bmatrix}
+
+    where :math:`\phi_l` is the lower bound for the ACE and :math:`\phi_u` is the upper bound.
+
+    Note
+    ----
+    Inference is simulataneously for the upper and lower bounds, so it is recommended to use confidence bands instead
+    of confidence intervals for this pair of values.
 
     Parameters
     ----------
     theta : ndarray, list, vector
         Theta consists of the lower bound and upper bound (i.e., 2 values).
     y : ndarray, list, vector
-        1-dimensional vector of `n` observed outcome values.
+        1-dimensional vector of `n` observed outcome values, with all values being either 0 or 1.
     A : ndarray, list, vector
         1-dimensional vector of `n` observed action values, with all values being either 0 or 1.
 

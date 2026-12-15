@@ -12,7 +12,7 @@ from delicatessen import MEstimator, GMMEstimator
 from delicatessen.estimating_equations import (ee_regression,
                                                ee_gformula, ee_ipw, ee_ipw_msm, ee_ipw_cbps, ee_aipw, ee_gestimation_snmm,
                                                ee_iv_causal, ee_2sls, ee_gestimation_snmm_iv,
-                                               ee_mean_sensitivity_analysis)
+                                               ee_bounds_ace, ee_mean_sensitivity_analysis)
 from delicatessen.utilities import inverse_logit
 
 
@@ -735,81 +735,6 @@ class TestEstimatingEquationsGMethods:
         npt.assert_allclose(mestr.variance[:2, :2], smm_var,
                             atol=1e-4)
 
-    def test_robins_sensitivity_mean(self):
-        d = pd.DataFrame()
-        d['I'] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-        d['X'] = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0]
-        d['Y'] = [7, 2, 5, np.nan, 1, 4, 8, np.nan, 1, np.nan]
-        d['delta'] = np.where(d['Y'].isna(), 0, 1)
-
-        def q_function(y_vals, alpha):
-            y_no_miss = np.where(np.isnan(y_vals), 0, y_vals)
-            return alpha * y_no_miss
-
-        ####
-        # Checking with alpha=0.5
-        def psi(theta):
-            return ee_mean_sensitivity_analysis(theta=theta,
-                                                y=d['Y'], delta=d['delta'], X=d[['I', 'X']],
-                                                q_eval=q_function(d['Y'], alpha=0.5),
-                                                H_function=inverse_logit)
-
-        mestr = MEstimator(psi, init=[0., 0., 0.])
-        mestr.estimate(solver='lm')
-
-        # Checking point estimates
-        npt.assert_allclose(mestr.theta,
-                            [4.42581577, -3.72866034, 3.74204493],
-                            atol=1e-6)
-
-        # Checking variance estimates
-        var_closed = [[0.77498021, 0.00455995, -0.04176666],
-                      [0.00455995, 1.0032351, -0.94005101],
-                      [-0.04176666, -0.94005101, 2.26235294]]
-        npt.assert_allclose(mestr.variance,
-                            var_closed,
-                            atol=1e-6)
-
-        ####
-        # Checking with alpha=-0.5
-        def psi(theta):
-            return ee_mean_sensitivity_analysis(theta=theta,
-                                                y=d['Y'], delta=d['delta'], X=d[['I', 'X']],
-                                                q_eval=q_function(d['Y'], alpha=-0.5),
-                                                H_function=inverse_logit)
-
-        mestr = MEstimator(psi, init=[0., 0., 0.])
-        mestr.estimate(solver='lm')
-
-        # Checking point estimates
-        npt.assert_allclose(mestr.theta,
-                            [4.876513, 3.579188, 0.140411],
-                            atol=1e-6)
-
-        # Checking variance estimates
-        var_closed = [[0.75110762, 0.05973157, -0.11159881],
-                      [0.05973157, 0.88333613, -0.36712181],
-                      [-0.11159881, -0.36712181, 0.52362185]]
-        npt.assert_allclose(mestr.variance,
-                            var_closed,
-                            atol=1e-6)
-
-        ####
-        # Checking complete-case analysis
-        def psi(theta):
-            return ee_mean_sensitivity_analysis(theta=theta,
-                                                y=d['Y'], delta=d['delta'], X=d[['I', ]],
-                                                q_eval=q_function(d['Y'], alpha=0.),
-                                                H_function=inverse_logit)
-
-        mestr = MEstimator(psi, init=[0., 0.])
-        mestr.estimate(solver='lm')
-
-        # Checking point estimates
-        npt.assert_allclose(mestr.theta[0],
-                            np.nanmean(d['Y']),
-                            atol=1e-6)
-
 
 class TestEstimatingEquationsIV:
 
@@ -1218,3 +1143,108 @@ class TestEstimatingEquationsIV:
         npt.assert_allclose(snmm[1:], estr.theta,
                             atol=1e-7)
 
+
+class TestEstimatingEquationsSensitivity:
+
+    def test_bound_ace(self):
+        d = pd.DataFrame()
+        d['A'] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]
+        d['Y'] = [0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 1, 1, 1, 0]
+
+        y = np.asarray(d['Y'])
+        a = np.asarray(d['A'])
+
+        pr_a1 = np.mean(a)
+        pr_y_a1 = np.mean(y[a == 1])
+        pr_y_a0 = np.mean(y[a == 0])
+        reference_lower = (pr_y_a1 - 1)*pr_a1 - pr_y_a0*(1-pr_a1)
+        reference_upper = pr_y_a1*pr_a1 + (1-pr_y_a0)*(1-pr_a1)
+
+        def psi(theta):
+            return ee_bounds_ace(theta, y=y, A=a)
+
+        estr = MEstimator(psi, init=[-0.5, 0.5])
+        estr.estimate()
+
+        # Checking width (as independent comparison
+        npt.assert_allclose(estr.theta[1] - estr.theta[0], 1., rtol=1e-7)
+
+        # Checking against by-hand calculation
+        npt.assert_allclose(estr.theta,
+                            [reference_lower, reference_upper],
+                            rtol=1e-7)
+
+    def test_robins_sensitivity_mean(self):
+        d = pd.DataFrame()
+        d['I'] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+        d['X'] = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0]
+        d['Y'] = [7, 2, 5, np.nan, 1, 4, 8, np.nan, 1, np.nan]
+        d['delta'] = np.where(d['Y'].isna(), 0, 1)
+
+        def q_function(y_vals, alpha):
+            y_no_miss = np.where(np.isnan(y_vals), 0, y_vals)
+            return alpha * y_no_miss
+
+        ####
+        # Checking with alpha=0.5
+        def psi(theta):
+            return ee_mean_sensitivity_analysis(theta=theta,
+                                                y=d['Y'], delta=d['delta'], X=d[['I', 'X']],
+                                                q_eval=q_function(d['Y'], alpha=0.5),
+                                                H_function=inverse_logit)
+
+        mestr = MEstimator(psi, init=[0., 0., 0.])
+        mestr.estimate(solver='lm')
+
+        # Checking point estimates
+        npt.assert_allclose(mestr.theta,
+                            [4.42581577, -3.72866034, 3.74204493],
+                            atol=1e-6)
+
+        # Checking variance estimates
+        var_closed = [[0.77498021, 0.00455995, -0.04176666],
+                      [0.00455995, 1.0032351, -0.94005101],
+                      [-0.04176666, -0.94005101, 2.26235294]]
+        npt.assert_allclose(mestr.variance,
+                            var_closed,
+                            atol=1e-6)
+
+        ####
+        # Checking with alpha=-0.5
+        def psi(theta):
+            return ee_mean_sensitivity_analysis(theta=theta,
+                                                y=d['Y'], delta=d['delta'], X=d[['I', 'X']],
+                                                q_eval=q_function(d['Y'], alpha=-0.5),
+                                                H_function=inverse_logit)
+
+        mestr = MEstimator(psi, init=[0., 0., 0.])
+        mestr.estimate(solver='lm')
+
+        # Checking point estimates
+        npt.assert_allclose(mestr.theta,
+                            [4.876513, 3.579188, 0.140411],
+                            atol=1e-6)
+
+        # Checking variance estimates
+        var_closed = [[0.75110762, 0.05973157, -0.11159881],
+                      [0.05973157, 0.88333613, -0.36712181],
+                      [-0.11159881, -0.36712181, 0.52362185]]
+        npt.assert_allclose(mestr.variance,
+                            var_closed,
+                            atol=1e-6)
+
+        ####
+        # Checking complete-case analysis
+        def psi(theta):
+            return ee_mean_sensitivity_analysis(theta=theta,
+                                                y=d['Y'], delta=d['delta'], X=d[['I', ]],
+                                                q_eval=q_function(d['Y'], alpha=0.),
+                                                H_function=inverse_logit)
+
+        mestr = MEstimator(psi, init=[0., 0.])
+        mestr.estimate(solver='lm')
+
+        # Checking point estimates
+        npt.assert_allclose(mestr.theta[0],
+                            np.nanmean(d['Y']),
+                            atol=1e-6)

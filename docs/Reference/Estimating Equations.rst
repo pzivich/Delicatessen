@@ -107,4 +107,5 @@ Causal Inference
   ee_iv_causal
   ee_2sls
   ee_gestimation_snmm_iv
+  ee_bounds_ace
   ee_mean_sensitivity_analysis
