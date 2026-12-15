@@ -47,6 +47,14 @@ class WaxPaperMEstimator:
     Additionally, the class comes with the ``estimator`` object, which stores the ``MEstimator`` object after the
     ``_fit_estimator_`` function is called.
 
+    There are two internal (hidden) functions that are helpful when constructing a new class object from this base
+    class. The first is ``_fit_estimator_(psi, initial_values, subset=None, finite_correction=None)`` which fits
+    the M-estimator. The second is ``_process_results_()`` which organizes the results from a fitted M-estimator
+    object into a simple summary table. Both these functions are helpful for internally applying the M-estimators and
+    are not intended for user-access of the configured estimator.
+
+    For further details on constructing new classes using this object, see the Wax-Paper documentation page.
+
     Returns
     -------
     None
@@ -179,6 +187,14 @@ class WaxPaperGMMEstimator:
 
     Additionally, the class comes with the ``estimator`` object, which stores the ``GMMEstimator`` object after the
     ``_fit_estimator_`` function is called.
+
+    There are two internal (hidden) functions that are helpful when constructing a new class object from this base
+    class. The first is ``_fit_estimator_(psi, initial_values, subset=None, finite_correction=None)`` which fits
+    the GMM-estimator. The second is ``_process_results_()`` which organizes the results from a fitted GMM-estimator
+    object into a simple summary table. Both these functions are helpful for internally applying the GMM-estimators and
+    are not intended for user-access of the configured estimator.
+
+    For further details on constructing new classes using this object, see the Wax-Paper documentation page.
 
     Returns
     -------
