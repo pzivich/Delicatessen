@@ -10,7 +10,9 @@ import statsmodels.api as sm
 
 from delicatessen import MEstimator, GMMEstimator
 from delicatessen.estimating_equations import (ee_regression,
-                                               ee_gformula, ee_ipw, ee_ipw_msm, ee_ipw_cbps, ee_aipw, ee_gestimation_snmm,
+                                               ee_gformula,
+                                               ee_ipw, ee_ipw_msm, ee_ipw_cbps, ee_ipw_proximal,
+                                               ee_aipw, ee_gestimation_snmm,
                                                ee_iv_causal, ee_2sls, ee_gestimation_snmm_iv,
                                                ee_bounds_ace, ee_mean_sensitivity_analysis)
 from delicatessen.utilities import inverse_logit
@@ -61,6 +63,17 @@ class TestEstimatingEquationsGMethods:
         d['Y'] = [3, 5, 1, 5, 2, 5, 2, 1, 4, 2, 3, 4, 2, 5, 5,
                   3, 5, 1, 5, 2, 5, 2, 1, 4, 2, 3, 4, 2, 5, 5,
                   ] + [np.nan, ]*15
+        d['I'] = 1
+        return d
+
+    @pytest.fixture
+    def data_causal_u(self):
+        d = pd.DataFrame()
+        d['X'] = [0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0]
+        d['Z'] = [0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0]
+        d['W'] = [0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1]
+        d['A'] = [1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0]
+        d['Y'] = [2, -1, 3, -1, 1, 3, 2, 6, -4, 3, 2, 1, 1, -3, -2, 1, 5, 3, 2, -8, 1, -1, 2, 3, 1, 3, 1, 3, 2, -2]
         d['I'] = 1
         return d
 
@@ -507,6 +520,52 @@ class TestEstimatingEquationsGMethods:
         npt.assert_allclose(mestimator.variance[0, 2],
                             covar[0][1],
                             atol=1e-6)
+
+    def test_ipw_proximal(self, data_causal_u):
+        # Reference code comes from R package
+        # library(adjustedCurves)
+        # d <- data.frame(
+        #   x=c(0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 0),
+        #   z=c(0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 0, 0, 1, 1, 1, 1, 0, 0, 0),
+        #   w=c(0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1),
+        #   a=c(1, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0),
+        #   y=c(2, -1, 3, -1, 1, 3, 2, 6, -4, 3, 2, 1, 1, -3, -2, 1, 5, 3, 2, -8, 1, -1, 2, 3, 1, 3, 1, 3, 2, -2))
+        # qb <- adjustedCurves:::get_q_confounding_bridge(data = d,
+        #                                                 variable = "a",
+        #                                                 adjust_vars = "x",
+        #                                                 treatment_proxy = "z",
+        #                                                 outcome_proxy = "w",
+        #                                                 optim_method = "BFGS",
+        #                                                 optim_control = list(reltol=1e-12,
+        #                                                                      maxit=10000, ndeps=rep(1e-7, 4))))
+        # qb$t                                          # Intercept, A, Z, X
+        # sqrt(diag(tcrossprod(qb$t_IF)))               # Standard error (from the IF)
+        # q   <- 1 + as.vector(exp(qb$q_Z %*% qb$t))
+        # options(decimals=10)
+        # mean(d$a * q * d$y) - mean((1-d$a) * q * d$y) # Causal effect
+        reference_coefs = [0.4199062094109,  # Coefficient: Intercept
+                           -1.0450987286733,  # Coefficient: X
+                           -0.7759390711913,  # Coefficient: Z
+                           -0.0638733476284]  # Coefficient: A
+        reference_stderr = [2.3493078, 1.2672220, 3.6581835, 0.8907231]
+        reference_ace = -0.3975736
+        d = data_causal_u
+
+        def psi(theta):
+            return ee_ipw_proximal(theta, y=d['Y'], A=d['A'],
+                                   Z=d[['Z', ]], W=d[['W', ]], X=d[['I', 'X']])
+
+        estr = MEstimator(psi, init=[0, np.mean(d['Y']), np.mean(d['Y'])] + [0., ] * 4)
+        estr.estimate(tolerance=1e-12)
+
+        # Checking coefficients
+        npt.assert_allclose(estr.theta[3:], reference_coefs, atol=1e-7)
+
+        # Checking standard error estimates for coefficients
+        npt.assert_allclose(np.diag(estr.variance[3:, 3:])**0.5, reference_stderr, atol=1e-5)
+
+        # Checking risk difference
+        npt.assert_allclose(estr.theta[0], reference_ace, atol=1e-7)
 
     def test_aipw(self, data_causal_b):
         d = data_causal_b
