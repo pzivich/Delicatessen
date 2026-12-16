@@ -1051,6 +1051,59 @@ def ee_cbps(theta, X, y, weights=None, balance_to=None):
                          "`1` (balance to y=1), or `0` (balance to y=0). Instead, "+str(balance_to)+" was provided.")
 
 
+def ee_functional_regression(theta, B, Y, model, X=None, weights=None):
+    r"""
+
+    Parameters
+    ----------
+    theta
+    X
+    Y
+    model
+    weights
+
+    Returns
+    -------
+
+    """
+    y_matrix = prep_matrix(Y, name='y')         # Y matrix representation for the function
+    basis = prep_matrix(B, name='B')            # Basis for how coefficients are allowed to vary over time
+    theta = prep_vector(theta, name='theta')    # Convert theta to a NumPy array
+    n = y_matrix.shape[0]                       # Number of observations
+    q = basis.shape[1]                          # Size of the basis matrix
+    theta_b = theta[:q]                         # Coefficients for the basis matrix
+
+    # Predicted values of Y given the basis matrix
+    predictions = theta_b @ basis.T
+
+    # Predictions shifted by coefficients constrained by the basis matrix
+    if X is not None:
+        X = prep_matrix(X, name='X', n_obs=n)
+        p = X.shape[1]
+        gamma = theta[q:].reshape(p, q)
+        predictions = predictions + X @ gamma @ basis.T
+
+    # Handling the weights argument
+    w = generate_weights(weights=weights, n_obs=n)
+
+    # Computing the residuals for the Y matrix
+    transform = _model_transform_(model=model)   # Looking up corresponding transformation
+    yt_hat = transform(predictions)              # Transforming predictions to right model scale
+    residual = (y_matrix - yt_hat) * w[:, None]  # Computing the matrix of residuals
+
+    # Processing the scores for the regression model
+    rbasis = residual @ basis
+    if X is None:
+        ef_vals = rbasis
+    else:
+        score_X = (X[:, :, None] * rbasis[:, None, :]).reshape(n, -1)
+        ef_vals = np.concatenate([rbasis, score_X], axis=1)
+
+    # Returning the stacked estimating functions
+    return ef_vals.T
+
+
+
 #################################################################
 # Robust Regression Estimating Equations
 
@@ -2308,8 +2361,8 @@ def _prep_inputs_(X, y, theta, penalty=None, center=None, offset=None, y_shape='
     penalty : ndarray, list, vector, None, optional
         Input penalty term(s)
     y_shape : str, optional
-        Whether to reshape the y array. All regression functions, besides multinomial logit and beta regression,
-        expect a reshaped array.
+        Whether to reshape the y array. All regression functions, besides multinomial logit, beta, and functional
+        regression, expect a reshaped array.
 
     Returns
     -------
