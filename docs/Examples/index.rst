@@ -96,6 +96,7 @@ Advanced Modeling
   :maxdepth: 1
 
   Generalized-Additive-Model
+  Donoho-Biometrika-1994
   Zivich-CBands
   Colditz1994
   CanadianWeather-FDA
