@@ -18,6 +18,7 @@ Data transformations
   robust_loss_functions
   aggregate_efuncs
   spline
+  wavelet_haar
   polygamma
   digamma
   standard_normal_cdf

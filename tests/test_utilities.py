@@ -11,8 +11,6 @@ import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from scipy.stats import logistic
 from lifelines import ExponentialFitter, WeibullFitter, WeibullAFTFitter
-from lifelines.fitters import ParametricUnivariateFitter
-import autograd.numpy as anp
 
 from delicatessen import MEstimator
 from delicatessen.estimating_equations import ee_mean, ee_regression, ee_survival_model, ee_aft, ee_plogit
@@ -20,7 +18,7 @@ from delicatessen.utilities import (identity, inverse_logit, logit,
                                     polygamma, digamma,
                                     robust_loss_functions,
                                     aggregate_efuncs,
-                                    spline,
+                                    spline, wavelet_haar,
                                     regression_predictions, survival_predictions,
                                     aft_predictions_individual, aft_predictions_function,
                                     plogit_predict,
@@ -308,6 +306,110 @@ class TestFunctions:
         expected = np.array([[0.0, 0.0, 5.0**2, 10.0**2, 15.0**2 - 4.0**2], ]).T / (16 - 5)**2
         returned = spline(variable=vars, knots=[5, 16], power=2, restricted=True, normalized=True)
         npt.assert_allclose(returned, expected)
+
+    def test_wavelet_error_levels(self):
+        var = [-1, 0, 2, 3, 1, 4]
+
+        with pytest.raises(ValueError, match="must be a positive integer"):
+            wavelet_haar(variable=var, n_levels=-1, bounds=[-2, 5])
+
+        with pytest.raises(ValueError, match="must be a positive integer"):
+            wavelet_haar(variable=var, n_levels=2.1, bounds=[-2, 5])
+
+    def test_wavelet_error_bounds(self):
+        var = [-1, 0, 2, 3, 1, 4]
+
+        with pytest.raises(ValueError, match="must be given as"):
+            wavelet_haar(variable=var, n_levels=2, bounds=[5, -2])
+
+        with pytest.raises(ValueError, match="has values outside of bounds"):
+            wavelet_haar(variable=var, n_levels=2, bounds=[0, 5])
+
+        with pytest.raises(ValueError, match="has values outside of bounds"):
+            wavelet_haar(variable=var, n_levels=2, bounds=[-2, 3])
+
+    def test_wavelet(self):
+        # Using R was a reference point
+        # library(wavethresh)
+        # x <- c(-1, 0, 2, 3, 1, 4)
+        # lower <- -2
+        # upper <- 5
+        # n_levels <- 3
+        # n_cells <- 2^n_levels
+        # W <- GenW(n = n_cells, filter.number = 1, family = "DaubExPhase") * sqrt(n_cells)
+        # W <- W[, c(8, 6:7, 2:5)]
+        # cell <- findInterval(x, seq(lower, upper, length.out = n_cells + 1), rightmost.closed = TRUE)
+        # basis <- W[cell, ]
+        reference = np.asarray([[1,  1.41421356,  0.,         -2,  0,  0,  0],
+                                [1, -1.41421356,  0.,          0,  2,  0,  0],
+                                [-1, 0.,          1.41421356,  0,  0,  2,  0],
+                                [-1, 0.,          1.41421356,  0,  0, -2,  0],
+                                [1, -1.41421356,  0.,          0, -2,  0,  0],
+                                [-1, 0.,         -1.41421356,  0,  0,  0,  2]])
+
+        var = [-1, 0, 2, 3, 1, 4]
+        bmatrix = wavelet_haar(variable=var, n_levels=3, bounds=[-2, 5])
+
+        # Checking construct basis matrix
+        npt.assert_allclose(bmatrix, reference, rtol=1e-8)
+
+    def test_wavelet_norm(self):
+        # Using R was a reference point
+        # library(wavethresh)
+        # x <- c(-1, 0, 2, 3, 1, 4)
+        # lower <- -2
+        # upper <- 5
+        # n_levels <- 3
+        # n_cells <- 2^n_levels
+        # W <- sign(GenW(n = n_cells, filter.number = 1, family = "DaubExPhase") * sqrt(n_cells))
+        # W <- W[, c(8, 6:7, 2:5)]
+        # cell <- findInterval(x, seq(lower, upper, length.out = n_cells + 1), rightmost.closed = TRUE)
+        # basis <- W[cell, ]
+        reference = np.asarray([[1,  1,  0, -1,  0,  0,  0],
+                                [1, -1,  0,  0,  1,  0,  0],
+                                [-1, 0,  1,  0,  0,  1,  0],
+                                [-1, 0,  1,  0,  0, -1,  0],
+                                [1, -1,  0,  0, -1,  0,  0],
+                                [-1, 0, -1,  0,  0,  0,  1]])
+
+        var = [-1, 0, 2, 3, 1, 4]
+        bmatrix = wavelet_haar(variable=var, n_levels=3, bounds=[-2, 5], normalized=False)
+
+        # Checking construct basis matrix
+        npt.assert_allclose(bmatrix, reference, atol=1e-14)
+
+    def test_wavelet_wide_bounds(self):
+        # library(wavethresh)
+        # x <- c(-1, 0, 2, 3, 1, 4)
+        # lower <- -3
+        # upper <- 5
+        # n_levels <- 2
+        # n_cells <- 2^n_levels
+        # W <- GenW(n = n_cells, filter.number = 1, family = "DaubExPhase") * sqrt(n_cells)
+        # W <- W[, c(4, 2:3)]
+        # cell <- findInterval(x, seq(lower, upper, length.out = n_cells + 1), rightmost.closed = TRUE)
+        # basis <- W[cell, ]
+        reference = np.array([[1, -1.414213562,  0.],
+                              [1, -1.414213562,  0.],
+                              [-1, 0.,           1.414213562],
+                              [-1, 0.,          -1.414213562],
+                              [-1, 0.,           1.414213562],
+                              [-1, 0.,          -1.414213562]])
+
+        var = [-1, 0, 2, 3, 1, 4]
+        bmatrix = wavelet_haar(variable=var, n_levels=2, bounds=[-3, 5])
+
+        # Checking construct basis matrix
+        npt.assert_allclose(bmatrix, reference, atol=1e-14)
+
+    def test_wavelet_one_level(self):
+        var = np.array([-1, 0, 2, 3, 1, 4])
+        reference = np.where(var < (5-2)/2, 1, -1)[:, None]
+        bmatrix = wavelet_haar(variable=var, n_levels=1, bounds=[-2, 5])
+
+        # Checking construct basis matrix
+        npt.assert_allclose(bmatrix, reference, rtol=1e-8)
+
 
 
 class TestGroupedData:

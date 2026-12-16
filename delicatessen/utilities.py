@@ -8,6 +8,7 @@ from delicatessen.derivative import PrimalTangentPairs as PTPair
 from delicatessen.errors import check_alpha_level
 from delicatessen.sandwich import delta_method
 from delicatessen.helper import convert_survival_measures
+from delicatessen.estimating_equations.processing import prep_vector
 
 
 def logit(prob):
@@ -1344,7 +1345,7 @@ def spline(variable, knots, power=3, restricted=True, normalized=False):
     # Processing input and output arrays
     knots = sorted(knots)                           # Sorting the order of the knots
     n_cols = len(knots)                             # Column number is based on the number of provided knots
-    x = np.asarray(variable)                        # Converting input variable to another array
+    x = prep_vector(variable, name='variable')      # Converting input variable to another array
     spline_terms = np.empty((x.shape[0], n_cols))   # Creating the output spline array
 
     # Determining normalization
@@ -1369,6 +1370,109 @@ def spline(variable, knots, power=3, restricted=True, normalized=False):
             spline_terms[:, i] = np.where(x > knots[i], spline_terms[:, i] - spline_terms[:, -1], 0)
             spline_terms[:, i] = np.where(np.isnan(x), np.nan, spline_terms[:, i])
         return spline_terms[:, :-1] / divisor
+
+
+def wavelet_haar(variable, n_levels, bounds, normalized=True):
+    r"""Generate standard Haar wavelet basis for a NumPy array at a given resolution. Wavelets are an alternative
+    design matrix specification that allows for flexibly modeling a variable in regression problems. Unlike splines,
+    wavelets can capture threshold behavior, so wavelets are a good alternative to splines if you suspect there is
+    a non-smooth or step-function underlying the functional form.
+
+    For a given resolution (or number of levels via ``n_levels``), the space of the variable is divide into equal
+    halves (where the midway point is determined by the width given by ``bounds``). So for ``n_level=1``, the variable
+    is split at ``(upper + lower) / 2``. For larger values of ``n_levels``, each of those nested intervals is divided
+    in half further, i.e., the two intervals from the first level are then divided in half. Those intervals below the
+    interval-specific midway point are assigned a positive value, those below are assigned a negative value, and those
+    outside of the interval are set to zero (only relevant for levels past 1).
+
+    When ``normalized=True`` these are real values determined by a power of 2. When ``normalized=False`` these are
+    :math:`\{-1,0,1\}`. This choice does not matter when using regression without a penalty. With penalized regression
+    and a constant penalty for all basis terms, the unnormalized basis (i.e., ``normalized=False``) shrinks the
+    coefficients of finer levels more, by a doubling factor at each level. For the normalized basis matrix, a constant
+    penalty applies equally to all basis terms. The standard approach in the literature is to use the normalized basis
+    matrix.
+
+    Parameters
+    ----------
+    variable : ndarray, vector, list
+        1-dimensional vector of observed values. Input should consists of the variable to generate spline terms for
+    n_levels : int
+        Resolution of the Haar wavelet basis matrix. The grid or resolution of the basis matrix is as detailed as
+        :math:`J^2`, where :math:`J` is the number of levels used. The basis matrix will have :math:`2^J − 1` columns.
+        In other words, larger values of ``n_levels`` allow for finer details in the functional form but increases the
+        number of overall parameters that need to be estimated.
+    bounds : list, vector, ndarray
+        Minimum and maximum values for the range of the input variable. These bounds are used to internally rescale
+        the variable range to [0,1]. Note that this pair of values must be provided as ``(lower, upper)`` where
+        ``lower < upper``.
+    normalized : bool, optional
+        Whether to normalize, the basis terms. Default is ``True``, which corresponds to normalized wavelets.
+
+    Returns
+    -------
+    ndarray :
+        A 2-dimensional array of the wavelet basis terms.
+
+    Examples
+    --------
+    Construction of a wavelet basis should be done similar to the following
+
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from delicatessen.utilities import wavelet_haar
+
+    Some generic data to construct a wavelet basis with
+
+    >>> x = np.random.normal(size=200)
+
+    A Haar wavelet basis matrix with a resolution of 3 can be generated using the following function call
+
+    >>> wavelet_haar(variable=x, n_levels=3, bounds=[-4, 4])
+
+    This function will return a :math:`3^2 - 1 = 8` by 200 array here.
+
+    References
+    ----------
+    Abramovich F, Bailey TC, & Sapatinas T. (2000). Wavelet analysis and its statistical applications.
+    *Journal of the Royal Statistical Society: Series D (The Statistician)*, 49(1), 1-29.
+
+    Fryzlewicz P. (2010). Wavelet methods. *Wiley Interdisciplinary Reviews: Computational Statistics*, 2(6), 654-667.
+    """
+    x = prep_vector(variable, name='variable')   # Convert to NumPy array for manipulation
+    missing = np.isnan(x)                        # Look up the missing values (to set to NaN later)
+    lower, upper = bounds                        # Extracting the bounds
+
+    # Error checking for n_levels argument
+    if isinstance(n_levels, bool) or not isinstance(n_levels, (int, np.integer)) or n_levels < 1:
+        raise ValueError("`n_levels` must be a positive integer, but " + str(n_levels) + " was given.")
+
+    # Processing and error checking for bounds argument
+    if upper <= lower:
+        raise ValueError("`bounds` must be given as (lower, upper) with upper > lower, but the lower value, "
+                         + str(lower) + ", was greater than the upper value of " + str(upper))
+    if np.any((x[~missing] < lower) | (x[~missing] > upper)):
+        raise ValueError("The input `variable` has values outside of bounds (" + str(lower) + ", " + str(upper) + ").")
+
+    # Constructing the wavelet basis matrix
+    u = (x - lower) / (upper - lower)                       # Map variable to the unit interval
+    n_cols = 2 ** n_levels - 1                              # Number of basis terms to construct
+    basis = np.zeros((x.shape[0], n_cols))                  # Empty array to store the basis to
+    for j in range(n_levels):                               # Looping over the number of levels provided (coarse->fine)
+        scale = np.where(normalized, 2**(j/2), 1.)          # ... determining whether to scale columns
+        t = 2**j * u                                        # ... determining interval (via the integer of t)
+        k = np.minimum(np.floor(t), 2 ** j - 1)             # ... extract integer (with logic to handle u=1)
+        frac = t - k                                        # ... position within the interval
+        value = np.where(frac < 0.5, scale, -scale)         # ... splitting by half interval (left half +, right half -)
+        offset = 2 ** j - 1                                 # ... column locations to update in the basis matrix
+        for shift in range(2 ** j):                         # Looping over the columns to update in the basis matrix
+            loc = offset+shift                              # ... location is based on offset and then finer shift
+            basis[:, loc] = np.where(k==shift, value, 0.0)  # ... replace basis matrix with its requested value
+
+    # Replacing NaN variables with NaN manually to ensure
+    basis[missing, :] = np.nan
+
+    # Returning the constructed basis matrix
+    return basis
 
 
 def additive_design_matrix(X, specifications, return_penalty=False):
