@@ -8,7 +8,6 @@ from delicatessen.derivative import PrimalTangentPairs as PTPair
 from delicatessen.errors import check_alpha_level
 from delicatessen.sandwich import delta_method
 from delicatessen.helper import convert_survival_measures
-from delicatessen.estimating_equations.processing import prep_vector
 
 
 def logit(prob):
@@ -1345,8 +1344,12 @@ def spline(variable, knots, power=3, restricted=True, normalized=False):
     # Processing input and output arrays
     knots = sorted(knots)                           # Sorting the order of the knots
     n_cols = len(knots)                             # Column number is based on the number of provided knots
-    x = prep_vector(variable, name='variable')      # Converting input variable to another array
+    x = np.asarray(variable)                        # Converting input variable to another array
     spline_terms = np.empty((x.shape[0], n_cols))   # Creating the output spline array
+
+    # Error checking shape of input
+    if x.ndim != 1:
+        raise ValueError("`variable` must be a one-dimensional vector.")
 
     # Determining normalization
     if normalized:                                     # Rescale spline terms so less extreme ranges (helps root-finder)
@@ -1438,9 +1441,13 @@ def wavelet_haar(variable, n_levels, bounds, normalized=True):
 
     Fryzlewicz P. (2010). Wavelet methods. *Wiley Interdisciplinary Reviews: Computational Statistics*, 2(6), 654-667.
     """
-    x = prep_vector(variable, name='variable')   # Convert to NumPy array for manipulation
+    x = np.asarray(variable)                     # Convert to NumPy array for manipulation
     missing = np.isnan(x)                        # Look up the missing values (to set to NaN later)
     lower, upper = bounds                        # Extracting the bounds
+
+    # Error checking shape of input
+    if x.ndim != 1:
+        raise ValueError("`variable` must be a one-dimensional vector.")
 
     # Error checking for n_levels argument
     if isinstance(n_levels, bool) or not isinstance(n_levels, (int, np.integer)) or n_levels < 1:
