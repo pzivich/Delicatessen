@@ -1439,6 +1439,8 @@ def wavelet_haar(variable, n_levels, bounds, normalized=True):
     Abramovich F, Bailey TC, & Sapatinas T. (2000). Wavelet analysis and its statistical applications.
     *Journal of the Royal Statistical Society: Series D (The Statistician)*, 49(1), 1-29.
 
+    Donoho DL, & Johnstone IM. (1994). Ideal spatial adaptation by wavelet shrinkage. *Biometrika*, 81(3), 425-455.
+
     Fryzlewicz P. (2010). Wavelet methods. *Wiley Interdisciplinary Reviews: Computational Statistics*, 2(6), 654-667.
     """
     x = np.asarray(variable)                     # Convert to NumPy array for manipulation
