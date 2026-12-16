@@ -1,2 +1,2 @@
-# Croque-monsieur
-__version__ = "5.0"
+# Croque-madame
+__version__ = "5.1"
