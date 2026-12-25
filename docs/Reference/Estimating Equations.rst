@@ -38,6 +38,7 @@ Regression
   ee_expectile_regression
   ee_cbps
   ee_tobit
+  ee_functional_regression
   ee_robust_regression
   ee_ridge_regression
   ee_dlasso_regression

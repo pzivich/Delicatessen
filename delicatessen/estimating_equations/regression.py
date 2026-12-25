@@ -1052,19 +1052,79 @@ def ee_cbps(theta, X, y, weights=None, balance_to=None):
 
 
 def ee_functional_regression(theta, B, Y, model, X=None, weights=None):
-    r"""
+    r"""Estimating equation for Function-on-Scalar Regression (FoSR). Model options include: linear, logistic, and
+    Poisson FoSR. For :math:`t \in \mathcal{T}`, the FoSR model can be expressed as
+
+    .. math::
+
+        Y_i(t) = g \left( \beta_0 (t) + \beta_x (t) X_i \right)
+
+    where :math:`Y` is the outcome variable at the index :math:`t`, :math:`g` is the transformation function for the
+    given model (e.g., :math:`exp` for the Poisson model), :math:`X` is a scalar variable, and the coefficients of the
+    model, :math:`\beta (t)` are *functions* as opposed to *scalars* (as in usual regression models).
+
+    To fit the FoSR model, we assume that we have the outcome variable measured on a discrete grid of values. One can
+    then fit a pooled regression model to estimate the coefficients of the FoSR model. To control or constrain how
+    :math:`\beta` can vary by :math:`t`, a basis matrix (i.e., ``B``) is specified. The FoSR estimating equation is
+
+    .. math::
+
+        \sum_{i=1}^n
+        \begin{bmatrix}
+            \sum_{t} \left\{ Y_i(t) - g \left( \beta_0 (t) + \beta_x (t) X_i \right) \right\} B_i \\
+            \sum_{t} \left\{ Y_i(t) - g \left( \beta_0 (t) + \beta_x (t) X_i \right) \right\} B_i X_i
+        \end{bmatrix}
+         = 0
+
+    where :math:`B_i` is the basis matrix. Here, :math:`\beta_0` is a 1-by-`b` array, where :math:`b` is the number of
+    columns in :math:`B_i`, and :math:`\beta_x` is similarly a 1-by-`b` array. The code is general to allow for an
+    arbitrary number of elements in ``B`` and ``X``.
 
     Parameters
     ----------
-    theta
-    X
-    Y
-    model
-    weights
+    theta : ndarray, list, vector
+        Theta in this case consists of `b \times (1+p)` values. Therefore, initial values should consist of the same number
+        as the number of columns present in the basis matrix times the number of columns in the scalar matrix plus one.
+        This can easily be implemented by ``[0, ] * B.shape[1] * (1 + X.shape[1])``.
+    B : ndarray, list, vector
+        2-dimensional vector of `n` observed values for the basis matrix. The basis matrix can be indicator terms for
+        each time, splines, wavelets, polynomials, or other functional forms.
+    Y : ndarray, list, vector
+        2-dimensional vector of `n` observed outcomes to fit the model with.
+    model : str
+        Type of regression model to estimate. Options are ``'linear'`` (linear regression), ``'logistic'`` (logistic
+        regression), and ``'poisson'`` (Poisson regression).
+    X : ndarray, list, vector, None, optional
+        An optional 2-dimensional vector of `n` observed values for `p` variables. This argument is used to include
+        scalar covariates as independent variables in the regression model. Default is ``None``, which only includes
+        the basis matrix.
+    weights : ndarray, list, vector, None, optional
+        1-dimensional vector of `n` weights. Default is ``None``, which assigns a weight of 1 to all observations.
 
     Returns
     -------
+    array :
+        Returns a :math:`b\times(1+p)`-by-`n` NumPy array evaluated for the input ``theta``.
 
+    Examples
+    --------
+    Construction of an estimating equation(s) with ``ee_functional_regression`` should be done similar to the following
+
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> from scipy.stats import logistic
+    >>> from delicatessen import MEstimator
+    >>> from delicatessen.estimating_equations import ee_functional_regression
+
+    Some generic data to estimate the regression models
+
+
+    References
+    ----------
+    Bauer A, Scheipl F, Küchenhoff H, & Gabriel AA. (2018). An introduction to semiparametric function-on-scalar
+    regression. *Statistical Modelling*, 18(3-4), 346-364.
+
+    Morris JS. (2015). Functional regression. *Annual Review of Statistics and Its Application*, 2(1), 321-359.
     """
     y_matrix = prep_matrix(Y, name='y')         # Y matrix representation for the function
     basis = prep_matrix(B, name='B')            # Basis for how coefficients are allowed to vary over time
